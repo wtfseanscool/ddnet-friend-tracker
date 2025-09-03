@@ -1,6 +1,12 @@
 # DDNet Friend Tracker
 
+[![Deploy to GitHub Pages](https://github.com/wtfseanscool/ddnet-friend-tracker/actions/workflows/deploy.yml/badge.svg)](https://github.com/wtfseanscool/ddnet-friend-tracker/actions/workflows/deploy.yml)
+
 A modern, cross-platform application for tracking your friends' online status and server activity in DDNet (DDraceNetwork). Features real-time monitoring, server information, and friend organization.
+
+## 🚀 Live Demo
+
+Visit the live application: [https://wtfseanscool.github.io/ddnet-friend-tracker/](https://wtfseanscool.github.io/ddnet-friend-tracker/)
 
 ## Features
 
@@ -81,6 +87,32 @@ npm run build
 ```
 
 The built files will be in the `dist/` directory.
+
+### Deployment
+
+The application is automatically deployed to GitHub Pages when changes are pushed to the main branch.
+
+#### Manual Deployment
+
+To deploy manually using gh-pages:
+
+```bash
+npm run deploy
+```
+
+#### GitHub Actions
+
+The project includes a GitHub Actions workflow (`.github/workflows/deploy.yml`) that:
+
+1. Runs tests to ensure code quality
+2. Builds the application for production
+3. Deploys to GitHub Pages automatically
+
+To set up GitHub Pages deployment:
+
+1. Go to your repository Settings → Pages
+2. Set Source to "GitHub Actions"
+3. Push to the main branch to trigger deployment
 
 ### Running Tests
 
