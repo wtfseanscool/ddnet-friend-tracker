@@ -167,12 +167,25 @@ The application uses mock data by default for development and testing. To integr
 - Installable on desktop and mobile devices
 - Service worker for background updates and caching
 
-### Desktop (Electron) - Planned
+### Desktop (Electron)
 
-- Native OS integration
-- System tray support
-- Auto-launch functionality
-- Native notifications with actions
+- Native desktop application with OS integration
+- System tray support for background monitoring
+- Native notifications with system integration
+- Cross-platform support (Windows, macOS, Linux)
+
+#### Running the Desktop App
+
+```bash
+# Development mode
+npm run electron:dev
+
+# Build desktop application
+npm run electron:pack
+
+# Build for distribution
+npm run electron:dist
+```
 
 ## Development
 
@@ -253,19 +266,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - React and TypeScript teams for excellent developer tools
 - Open source contributors for the amazing libraries used
 
-## Roadmap
-
-### Upcoming Features
-
-- [ ] Electron desktop application
-- [ ] Advanced notification customization
-- [ ] Friend activity history
-- [ ] Server favorites and quick join
-- [ ] Statistics and analytics dashboard
-- [ ] Multi-language support
-- [ ] Cloud sync for settings and friends
-
-### Known Issues
+## Known Issues
 
 - Notification actions require Service Worker implementation
 - Large friend lists (500+) may impact performance on older devices
@@ -274,4 +275,3 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## Support
 
 For bug reports and feature requests, please use the GitHub Issues page.
-For general questions and discussion, join our Discord community.
