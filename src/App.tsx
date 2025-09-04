@@ -9,8 +9,10 @@ import { FolderNotificationSettingsModal } from './components/FolderNotification
 import { useAppStore } from './store';
 import apiService from './services/api';
 import notificationService from './services/notifications';
+import backgroundService from './services/backgroundService';
 import { NotificationSettings } from './types';
 import { useServerData, useFriendStatusUpdates } from './hooks/useServerData';
+import { useBackgroundRefresh } from './hooks/useBackgroundRefresh';
 import logger from './utils/logger';
 
 function App() {
@@ -23,8 +25,20 @@ function App() {
   const { isLoading: isLoadingServers } = useServerData();
   const { isLoading: isLoadingFriends } = useFriendStatusUpdates();
 
-  // Initialize notification service on app start
+  // Initialize background refresh functionality
+  useBackgroundRefresh();
+
+  // Initialize services on app start
   useEffect(() => {
+    // Initialize background service (only in PWA web mode, not Electron)
+    if (backgroundService.isBackgroundServiceEnabled()) {
+      logger.log('App: Background service enabled for PWA web mode');
+    } else {
+      logger.log(
+        'App: Background service disabled - running in Electron or service workers not supported'
+      );
+    }
+
     // Request notification permission if supported
     if (notificationService.isSupported()) {
       notificationService.requestPermission().catch((error) => {

@@ -249,44 +249,200 @@ async function syncFriendStatus() {
   try {
     console.log('Service Worker: Syncing friend status in background');
 
-    // Get stored friends from IndexedDB or cache
+    // Get stored friends from IndexedDB
     const friends = await getStoredFriends();
 
     if (friends && friends.length > 0) {
-      // Fetch updated status for all friends
-      const updatePromises = friends.map((friend) =>
-        fetch(`/api/friends/${friend.username}/status`)
-          .then((response) => response.json())
-          .catch((error) => {
-            console.log(`Failed to sync ${friend.username}:`, error);
-            return null;
-          })
-      );
+      console.log(`Service Worker: Found ${friends.length} friends to sync`);
 
-      const results = await Promise.allSettled(updatePromises);
-      console.log('Service Worker: Background sync completed', results);
+      // Batch friends to avoid overwhelming the API
+      const batchSize = 5;
+      const batches = [];
+      for (let i = 0; i < friends.length; i += batchSize) {
+        batches.push(friends.slice(i, i + batchSize));
+      }
+
+      const allResults = [];
+
+      for (const batch of batches) {
+        // Fetch updated status for batch of friends
+        const updatePromises = batch.map(async (friend) => {
+          try {
+            // Use the DDNet API endpoint
+            const response = await fetch(
+              `https://ddnet.org/players/?json2=${encodeURIComponent(friend.username)}`
+            );
+
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+
+            // Parse DDNet API response
+            let status = 'offline';
+            let server = null;
+
+            if (data && data.length > 0) {
+              const playerData = data[0];
+              if (playerData && playerData.length >= 5) {
+                status = 'online';
+                server = {
+                  name: playerData[0] || 'Unknown Server',
+                  map: playerData[1] || 'Unknown Map',
+                  gameType: playerData[2] || 'Unknown',
+                  players: parseInt(playerData[3]) || 0,
+                  maxPlayers: parseInt(playerData[4]) || 0,
+                  country: playerData[5] || 'Unknown',
+                };
+              }
+            }
+
+            return {
+              username: friend.username,
+              status,
+              server,
+              lastUpdated: Date.now(),
+            };
+          } catch (error) {
+            console.log(
+              `Service Worker: Failed to sync ${friend.username}:`,
+              error
+            );
+            return {
+              username: friend.username,
+              status: friend.status, // Keep previous status
+              server: friend.server,
+              error: error.message,
+              lastUpdated: Date.now(),
+            };
+          }
+        });
+
+        const batchResults = await Promise.all(updatePromises);
+        allResults.push(...batchResults);
+
+        // Small delay between batches to be nice to the API
+        if (batches.indexOf(batch) < batches.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+
+      console.log('Service Worker: Background sync completed', allResults);
+
+      // Store updated data back to IndexedDB
+      await storeUpdatedFriends(allResults);
 
       // Notify clients about updates
       const clients = await self.clients.matchAll();
       clients.forEach((client) => {
         client.postMessage({
           type: 'FRIEND_STATUS_UPDATED',
-          data: results
-            .filter((r) => r.status === 'fulfilled')
-            .map((r) => r.value),
+          data: allResults.filter((result) => !result.error),
         });
       });
+
+      // Send completion message
+      clients.forEach((client) => {
+        client.postMessage({
+          type: 'BACKGROUND_SYNC_COMPLETE',
+          timestamp: Date.now(),
+          friendsUpdated: allResults.length,
+        });
+      });
+    } else {
+      console.log('Service Worker: No friends found to sync');
     }
   } catch (error) {
     console.error('Service Worker: Background sync failed', error);
   }
 }
 
-// Helper function to get stored friends (placeholder)
+// Helper function to get stored friends from IndexedDB
 async function getStoredFriends() {
-  // In a real implementation, this would read from IndexedDB
-  // For now, return empty array
-  return [];
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('ddnet-friend-tracker', 1);
+
+    request.onerror = () => {
+      console.error('Service Worker: Failed to open IndexedDB');
+      resolve([]);
+    };
+
+    request.onsuccess = (event) => {
+      const db = event.target.result;
+
+      if (!db.objectStoreNames.contains('friends')) {
+        console.log('Service Worker: Friends store not found');
+        resolve([]);
+        return;
+      }
+
+      const transaction = db.transaction(['friends'], 'readonly');
+      const store = transaction.objectStore('friends');
+      const getAllRequest = store.getAll();
+
+      getAllRequest.onsuccess = () => {
+        const friends = getAllRequest.result || [];
+        console.log(
+          `Service Worker: Retrieved ${friends.length} friends from IndexedDB`
+        );
+        resolve(friends);
+      };
+
+      getAllRequest.onerror = () => {
+        console.error('Service Worker: Failed to get friends from IndexedDB');
+        resolve([]);
+      };
+    };
+  });
+}
+
+// Helper function to store updated friends data
+async function storeUpdatedFriends(updates) {
+  return new Promise((resolve) => {
+    const request = indexedDB.open('ddnet-friend-tracker', 1);
+
+    request.onsuccess = (event) => {
+      const db = event.target.result;
+
+      if (!db.objectStoreNames.contains('friends')) {
+        resolve();
+        return;
+      }
+
+      const transaction = db.transaction(['friends'], 'readwrite');
+      const store = transaction.objectStore('friends');
+
+      updates.forEach((update) => {
+        if (!update.error) {
+          store.put({
+            id: update.username, // Use username as ID for simplicity
+            username: update.username,
+            status: update.status,
+            server: update.server,
+            lastUpdated: update.lastUpdated,
+          });
+        }
+      });
+
+      transaction.oncomplete = () => {
+        console.log('Service Worker: Updated friends data stored');
+        resolve();
+      };
+
+      transaction.onerror = () => {
+        console.error('Service Worker: Failed to store updated friends data');
+        resolve();
+      };
+    };
+
+    request.onerror = () => {
+      console.error(
+        'Service Worker: Failed to open IndexedDB for storing updates'
+      );
+      resolve();
+    };
+  });
 }
 
 // Handle push notifications
