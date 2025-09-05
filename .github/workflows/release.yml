@@ -3,8 +3,12 @@ name: Build Electron Releases
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch: # Allow manual triggering
+
+# Add permissions for GitHub token
+permissions:
+  contents: write
+  actions: read
 
 jobs:
   # Build Electron releases
@@ -26,48 +30,30 @@ jobs:
       - name: Build Electron
         run: npm run build:electron
 
-      - name: Create Electron releases
+      - name: Create Electron builds
         run: |
           # Create installer
           npm run electron:dist
           # Create portable version  
           npm run electron:dist-portable
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ddnet-friend-tracker-installer
+          name: ddnet-friend-tracker-installer-${{ github.run_number }}
           path: dist-electron/*.exe
+          retention-days: 30
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ddnet-friend-tracker-portable
+          name: ddnet-friend-tracker-portable-${{ github.run_number }}
           path: dist-electron/win-unpacked/
+          retention-days: 30
 
-      - name: Create GitHub Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: v${{ github.run_number }}
-          name: Release v${{ github.run_number }}
-          body: |
-            ## DDNet Friend Tracker Release
-
-            ### Downloads
-            - **Installer**: DDNet Friend Tracker Setup.exe (recommended)
-            - **Portable**: Extract and run DDNet Friend Tracker.exe
-
-            ### Web Version
-            Available at: https://${{ github.repository_owner }}.github.io/ddnet-friend-tracker/
-
-            ### Changes
-            Latest updates and improvements to DDNet Friend Tracker.
-          files: |
-            dist-electron/*.exe
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: List built files
+        run: |
+          echo "Built files:"
+          dir dist-electron
+          echo "Portable files:"
+          dir dist-electron\win-unpacked
