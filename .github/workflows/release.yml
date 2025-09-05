@@ -37,6 +37,13 @@ jobs:
           # Create portable version  
           npm run electron:dist-portable
 
+      - name: Create portable zip
+        run: |
+          cd dist-electron\win-unpacked
+          powershell Compress-Archive -Path * -DestinationPath ..\ddnet-friend-tracker-portable.zip
+          cd ..\..
+          echo "Created portable zip file"
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
@@ -57,3 +64,34 @@ jobs:
           dir dist-electron
           echo "Portable files:"
           dir dist-electron\win-unpacked
+
+      - name: Create GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Release v${{ github.run_number }}
+          body: |
+            ## DDNet Friend Tracker Release v${{ github.run_number }}
+
+            ### Downloads
+            - **Installer**: `DDNet Friend Tracker Setup *.exe` (recommended for most users)
+            - **Portable**: `ddnet-friend-tracker-portable.zip` (extract and run DDNet Friend Tracker.exe)
+
+            ### Web Version
+            Available at: https://${{ github.repository_owner }}.github.io/ddnet-friend-tracker/
+
+            ### Changes
+            Latest updates and improvements to DDNet Friend Tracker.
+
+            **Built from commit:** ${{ github.sha }}
+            **Build number:** ${{ github.run_number }}
+          files: |
+            dist-electron/*.exe
+            dist-electron/*.zip
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
