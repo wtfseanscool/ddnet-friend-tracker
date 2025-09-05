@@ -10,7 +10,7 @@
     "dev:web": "vite",
     "build": "npm run build:web && npm run build:electron",
     "build:web": "cross-env NODE_ENV=production tsc && vite build",
-    "build:electron": "cross-env NODE_ENV=production tsc && vite build --config vite.config.electron.ts",
+    "build:electron": "cross-env NODE_ENV=production ELECTRON_BUILD=true tsc && vite build --config vite.config.electron.ts",
     "build:gh-pages": "cross-env NODE_ENV=production npm run build:web",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
@@ -25,7 +25,7 @@
     "dev:build-and-run": "powershell -ExecutionPolicy Bypass -File scripts/build-and-run.ps1",
     "electron:pack": "npm run build:electron && electron-builder",
     "electron:dist": "npm run build:electron && electron-builder --publish=never",
-    "electron:dist-portable": "npm run build:web && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --dir --publish=never",
+    "electron:dist-portable": "npm run build:electron && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --dir --publish=never",
     "electron:dist-manual": "node build-electron-dist.cjs"
   },
   "dependencies": {

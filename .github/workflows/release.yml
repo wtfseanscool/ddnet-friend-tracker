@@ -1,4 +1,4 @@
-name: Build and Release
+name: Build Electron Releases
 
 on:
   push:
@@ -7,31 +7,6 @@ on:
     branches: [main]
 
 jobs:
-  # Deploy to GitHub Pages
-  deploy-web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web version
-        run: npm run build:web
-
-      - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-
   # Build Electron releases
   build-electron:
     runs-on: windows-latest
@@ -55,7 +30,7 @@ jobs:
         run: |
           # Create installer
           npm run electron:dist
-          # Create portable version
+          # Create portable version  
           npm run electron:dist-portable
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

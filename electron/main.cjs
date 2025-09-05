@@ -55,7 +55,7 @@ function createWindow() {
   console.log('Development mode:', isDev);
 
   if (isDev) {
-    const devURL = 'http://localhost:5174';
+    const devURL = 'http://localhost:5173';
     console.log('Loading development server from:', devURL);
 
     // Add error handling for development server connection
