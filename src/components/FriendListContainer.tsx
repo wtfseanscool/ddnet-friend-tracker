@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import {
   DndContext,
   DragEndEvent,
@@ -18,10 +18,13 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useAppStore } from '../store';
-import { Friend, Folder } from '../types';
+import { Friend, Folder, Server, ParsedServer } from '../types';
 import FriendItem from './FriendItem';
 import FolderComponent from './FolderComponent';
 import { CreateFolderModal } from './CreateFolderModal';
+import { ServerBrowser } from './ServerBrowser';
+import { PlayerListModal } from './PlayerListModal';
+import { useServerData } from '../hooks/useServerData';
 
 // Root Drop Zone - covers entire scrollable area
 const RootDropZone: React.FC<{
@@ -117,6 +120,9 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
     setCreateFolderModalOpen,
   } = useAppStore();
 
+  // Get server data for player list functionality
+  const { servers } = useServerData();
+
   const [draggedItem, setDraggedItem] = React.useState<Friend | Folder | null>(
     null
   );
@@ -126,6 +132,16 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
     y: 0,
   });
   const showContextMenu = activeContextMenu === 'empty-area';
+
+  // Modal states for server navigation
+  const [showServerBrowser, setShowServerBrowser] = useState(false);
+  const [showPlayerList, setShowPlayerList] = useState(false);
+  const [selectedServer, setSelectedServer] = useState<ParsedServer | null>(
+    null
+  );
+  const [highlightServerName, setHighlightServerName] = useState<
+    string | undefined
+  >(undefined);
 
   // Close context menu when clicking outside
   useEffect(() => {
@@ -303,12 +319,9 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
 
     // Case 2: Friend dropped on root area
     if (activeFriend && overId === 'root-area') {
-      // Only move if not already in root
-      if (activeFriend.folderId !== undefined) {
-        // Move to bottom of root friends list
-        const lastRootFriendIndex = rootFriends.length;
-        moveFriend(activeId, undefined, lastRootFriendIndex);
-      }
+      // Move to bottom of root friends list (works for both folder->root and root reordering)
+      const lastRootFriendIndex = rootFriends.length;
+      moveFriend(activeId, undefined, lastRootFriendIndex);
       return;
     }
 
@@ -377,6 +390,60 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
   const handleCreateFolder = () => {
     setActiveContextMenu(null);
     setCreateFolderModalOpen(true);
+  };
+
+  // Server navigation handlers
+  const handleOpenServerBrowser = (server: Server) => {
+    // Convert Server to ParsedServer format for the browser
+    const parsedServer: ParsedServer = {
+      id: server.name, // Use name as ID since we don't have address
+      name: server.name,
+      gameType: server.gameType,
+      location: 'Unknown', // Not available in Server type
+      playerCount: server.playerCount,
+      maxPlayers: server.maxPlayers,
+      mapName: server.gameType, // Use gameType as map name fallback
+      isPassworded: false, // Not available in Server type
+      requiresLogin: false, // Not available in Server type
+      isKOG: server.isKOG,
+      connectedPlayers: [], // Not available in Server type
+      addresses: [], // Not available in Server type
+      version: 'Unknown', // Not available in Server type
+    };
+    setSelectedServer(parsedServer);
+    setHighlightServerName(server.name);
+    setShowServerBrowser(true);
+  };
+
+  const handleOpenPlayerList = (server: Server) => {
+    // Try to find the server in the current server data to get connected players
+    const serverData = servers.find((s) => s.name === server.name);
+
+    if (serverData) {
+      // Use the existing server data with connected players
+      setSelectedServer(serverData);
+    } else {
+      // Fallback: create ParsedServer with the data we have
+      // The PlayerListModal will show the correct player count even if connectedPlayers is empty
+      const parsedServer: ParsedServer = {
+        id: server.name,
+        name: server.name,
+        gameType: server.gameType,
+        location: 'Unknown',
+        playerCount: server.playerCount,
+        maxPlayers: server.maxPlayers,
+        mapName: server.mapName || 'Unknown Map', // Use map name if available
+        isPassworded: false,
+        requiresLogin: false,
+        isKOG: server.isKOG,
+        connectedPlayers: [], // Empty but playerCount will show correct number
+        addresses: [],
+        version: 'Unknown',
+      };
+      setSelectedServer(parsedServer);
+    }
+
+    setShowPlayerList(true);
   };
 
   const renderDragOverlay = () => {
@@ -554,6 +621,8 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
                           onMoveToFolder={(folderId) =>
                             handleMoveToFolder(friend.id, folderId)
                           }
+                          onOpenServerBrowser={handleOpenServerBrowser}
+                          onOpenPlayerList={handleOpenPlayerList}
                         />
                       ))}
                     </SortableContext>
@@ -586,6 +655,8 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
                   onMoveToFolder={(folderId) =>
                     handleMoveToFolder(friend.id, folderId)
                   }
+                  onOpenServerBrowser={handleOpenServerBrowser}
+                  onOpenPlayerList={handleOpenPlayerList}
                 />
               ))}
             </SortableContext>
@@ -627,6 +698,25 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
         isOpen={isCreateFolderModalOpen}
         onClose={() => setCreateFolderModalOpen(false)}
       />
+
+      {/* Server Browser Modal */}
+      {showServerBrowser && selectedServer && (
+        <ServerBrowser
+          onClose={() => {
+            setShowServerBrowser(false);
+            setHighlightServerName(undefined);
+          }}
+          highlightServer={highlightServerName}
+        />
+      )}
+
+      {/* Player List Modal */}
+      {showPlayerList && selectedServer && (
+        <PlayerListModal
+          server={selectedServer}
+          onClose={() => setShowPlayerList(false)}
+        />
+      )}
     </div>
   );
 };

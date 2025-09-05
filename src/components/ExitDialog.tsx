@@ -22,7 +22,7 @@ export function ExitDialog({ isOpen, onClose }: ExitDialogProps) {
     <Dialog
       open={isOpen}
       onClose={() => handleChoice('cancel')}
-      className="relative z-50"
+      className="relative z-[60]"
     >
       {/* Backdrop with subtle purple tint */}
       <div

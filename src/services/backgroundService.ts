@@ -1,4 +1,5 @@
 import { useAppStore } from '../store';
+import { Friend } from '../types';
 import logger from '../utils/logger';
 import notificationService from './notifications';
 
@@ -337,10 +338,29 @@ export class BackgroundService {
           const oldServer = friend.server?.name;
 
           // Update friend status
-          updateFriendStatus(friend.id, {
+          const friendUpdate: Partial<Friend> = {
             status: update.status,
-            server: update.server,
-          });
+            server: update.server
+              ? {
+                  name: update.server.name,
+                  playerCount:
+                    update.server.players || update.server.playerCount || 0,
+                  maxPlayers: update.server.maxPlayers || 0,
+                  gameType: update.server.gameType || 'Unknown',
+                  mapName:
+                    update.server.map || update.server.mapName || 'Unknown Map', // Use actual map name
+                  isKOG:
+                    update.server.name?.toLowerCase().includes('kog') || false,
+                }
+              : undefined,
+          };
+
+          // Set lastSeen when friend goes offline
+          if (update.status === 'offline' && oldStatus === 'online') {
+            friendUpdate.lastSeen = new Date();
+          }
+
+          updateFriendStatus(friend.id, friendUpdate);
 
           // Show notifications for status changes
           if (oldStatus !== update.status) {

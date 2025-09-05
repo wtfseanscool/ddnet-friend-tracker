@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { BellIcon, BellSlashIcon } from '@heroicons/react/24/outline';
-import { Friend } from '../types';
+import {
+  BellIcon,
+  BellSlashIcon,
+  UsersIcon,
+  MapIcon,
+  ServerIcon,
+} from '@heroicons/react/24/outline';
+import { Friend, Server } from '../types';
 import { useAppStore } from '../store';
 import { displayUsername } from '../utils/textSafety';
 import logger from '../utils/logger';
 import { formatDistanceToNow } from 'date-fns';
+import { useServerData } from '../hooks/useServerData';
 
 interface FriendItemProps {
   friend: Friend;
@@ -19,6 +26,8 @@ interface FriendItemProps {
   onRefresh: () => Promise<void>;
   onNotificationSettings: () => void;
   onMoveToFolder?: (folderId: string) => void;
+  onOpenServerBrowser?: (server: Server) => void;
+  onOpenPlayerList?: (server: Server) => void;
 }
 
 const FriendItem: React.FC<FriendItemProps> = ({
@@ -32,6 +41,8 @@ const FriendItem: React.FC<FriendItemProps> = ({
   onRefresh,
   onNotificationSettings,
   onMoveToFolder,
+  onOpenServerBrowser,
+  onOpenPlayerList,
 }) => {
   const [contextMenuPosition, setContextMenuPosition] = useState({
     x: 0,
@@ -41,6 +52,23 @@ const FriendItem: React.FC<FriendItemProps> = ({
   const [renameValue, setRenameValue] = useState(friend.nickname || '');
   const { activeContextMenu, setActiveContextMenu, folders, renameFriend } =
     useAppStore();
+
+  // Get server data for live map information
+  const { servers } = useServerData();
+
+  // Helper function to get current map name from live server data
+  const getCurrentMapName = () => {
+    if (!friend.server) return null;
+
+    // Try to find the server in live server data
+    const liveServer = servers.find((s) => s.name === friend.server!.name);
+    if (liveServer && liveServer.mapName) {
+      return liveServer.mapName;
+    }
+
+    // Fallback to cached friend data
+    return friend.server.mapName || friend.server.gameType;
+  };
 
   // Helper function to get display name
   const getDisplayName = () => {
@@ -170,7 +198,7 @@ const FriendItem: React.FC<FriendItemProps> = ({
                 ? friend.lastSeen
                 : new Date(friend.lastSeen);
             if (!isNaN(lastSeenDate.getTime())) {
-              return `Last seen ${formatDistanceToNow(lastSeenDate, { addSuffix: true })}`;
+              return `Last online ${formatDistanceToNow(lastSeenDate, { addSuffix: true })}`;
             }
           } catch (error) {
             logger.warn('Invalid lastSeen date:', friend.lastSeen);
@@ -340,10 +368,11 @@ const FriendItem: React.FC<FriendItemProps> = ({
         {/* Expanded Details */}
         {isExpanded && (
           <div className="px-3 pb-3 border-t border-ddnet-gray-200 dark:border-ddnet-gray-700 animate-slide-up">
-            <div className="pt-3 space-y-2">
+            <div className="pt-3 space-y-3">
               {friend.server && (
                 <>
-                  <div className="flex justify-between text-sm">
+                  {/* Server Name */}
+                  <div className="flex justify-between items-center text-sm">
                     <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
                       Server:
                     </span>
@@ -352,18 +381,39 @@ const FriendItem: React.FC<FriendItemProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex justify-between text-sm">
+                  {/* Map Name - Only show if we have meaningful map data */}
+                  {friend.server.gameType !== 'DDNet' && (
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
+                        Map:
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <MapIcon className="w-4 h-4 text-ddnet-gray-400" />
+                        <span className="text-ddnet-gray-900 dark:text-white font-medium">
+                          {getCurrentMapName()}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Players with visual indicator */}
+                  <div className="flex justify-between items-center text-sm">
                     <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
                       Players:
                     </span>
-                    <span className="text-ddnet-gray-900 dark:text-white">
-                      {friend.server.playerCount}/{friend.server.maxPlayers}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <UsersIcon className="w-4 h-4 text-ddnet-gray-400" />
+                      <span className="text-ddnet-gray-900 dark:text-white">
+                        {friend.server.playerCount || 0}/
+                        {friend.server.maxPlayers || 0}
+                      </span>
+                    </div>
                   </div>
 
+                  {/* Game Type */}
                   <div className="flex justify-between text-sm">
                     <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
-                      Game Type:
+                      Type:
                     </span>
                     <span className="text-ddnet-gray-900 dark:text-white">
                       {friend.server.gameType}
@@ -372,49 +422,78 @@ const FriendItem: React.FC<FriendItemProps> = ({
                 </>
               )}
 
-              {friend.lastSeen &&
+              {/* Last Seen (show for all offline friends) */}
+              {friend.status === 'offline' &&
                 (() => {
-                  try {
-                    const lastSeenDate =
-                      friend.lastSeen instanceof Date
-                        ? friend.lastSeen
-                        : new Date(friend.lastSeen);
-                    if (!isNaN(lastSeenDate.getTime())) {
-                      return (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
-                            Last Seen:
-                          </span>
-                          <span className="text-ddnet-gray-900 dark:text-white">
-                            {formatDistanceToNow(lastSeenDate, {
-                              addSuffix: true,
-                            })}
-                          </span>
-                        </div>
+                  if (friend.lastSeen) {
+                    try {
+                      const lastSeenDate =
+                        friend.lastSeen instanceof Date
+                          ? friend.lastSeen
+                          : new Date(friend.lastSeen);
+                      if (!isNaN(lastSeenDate.getTime())) {
+                        return (
+                          <div className="flex justify-between text-sm">
+                            <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
+                              Last Seen:
+                            </span>
+                            <span className="text-ddnet-gray-900 dark:text-white">
+                              {formatDistanceToNow(lastSeenDate, {
+                                addSuffix: true,
+                              })}
+                            </span>
+                          </div>
+                        );
+                      }
+                    } catch (error) {
+                      logger.warn(
+                        'Invalid lastSeen date in details:',
+                        friend.lastSeen
                       );
                     }
-                  } catch (error) {
-                    logger.warn(
-                      'Invalid lastSeen date in details:',
-                      friend.lastSeen
-                    );
                   }
-                  return null;
+                  // Show "Never" if no valid lastSeen date
+                  return (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
+                        Last Seen:
+                      </span>
+                      <span className="text-ddnet-gray-900 dark:text-white">
+                        Never
+                      </span>
+                    </div>
+                  );
                 })()}
 
-              {/* Notification Status */}
-              <div className="flex justify-between text-sm">
-                <span className="text-ddnet-gray-600 dark:text-ddnet-gray-400">
-                  Notifications:
-                </span>
-                <span className="text-ddnet-gray-900 dark:text-white">
-                  {friend.notificationSettings.onOnline ||
-                  friend.notificationSettings.onOffline ||
-                  friend.notificationSettings.onServerChange
-                    ? 'Enabled'
-                    : 'Disabled'}
-                </span>
-              </div>
+              {/* Server Navigation Buttons */}
+              {friend.server && friend.status === 'online' && (
+                <div className="flex gap-2 mt-4 pt-3 border-t border-ddnet-gray-200 dark:border-ddnet-gray-700">
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpenServerBrowser?.(friend.server!);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm bg-dark-accent-primary text-white rounded-md hover:bg-dark-accent-hover transition-colors"
+                    title="View server in browser"
+                  >
+                    <ServerIcon className="w-4 h-4" />
+                    <span>Server Browser</span>
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpenPlayerList?.(friend.server!);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm bg-dark-surface-secondary dark:bg-dark-surface-secondary text-dark-text-primary dark:text-dark-text-primary border border-dark-border-primary rounded-md hover:bg-dark-surface-hover dark:hover:bg-dark-surface-hover transition-colors"
+                    title="View players on this server"
+                  >
+                    <UsersIcon className="w-4 h-4" />
+                    <span>View Players</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

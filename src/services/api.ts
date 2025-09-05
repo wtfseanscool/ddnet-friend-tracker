@@ -86,6 +86,7 @@ class DDNetAPIService {
             players: server.playerCount,
             maxPlayers: server.maxPlayers,
             gameType: server.gameType,
+            map: server.mapName, // Add the actual map name
           },
         };
       } else {
@@ -159,6 +160,7 @@ class DDNetAPIService {
               players: server.playerCount,
               maxPlayers: server.maxPlayers,
               gameType: server.gameType,
+              map: server.mapName, // Add the actual map name
             },
           });
         } else {
@@ -293,6 +295,7 @@ class DDNetAPIService {
         players: server.players,
         maxPlayers: server.maxPlayers,
         gameType: server.gameType,
+        map: this.getRandomMap(server.isKOG), // Add mock map name
       },
     };
   }

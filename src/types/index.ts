@@ -16,6 +16,7 @@ export const ServerSchema = z.object({
   playerCount: z.number().min(0),
   maxPlayers: z.number().min(1),
   gameType: z.string(),
+  mapName: z.string().optional(), // Add map name field
   isKOG: z.boolean().default(false),
 });
 
@@ -123,6 +124,7 @@ export interface FriendStatusResponse {
     players: number;
     maxPlayers: number;
     gameType: string;
+    map?: string; // Add map field
   };
   lastSeen?: string;
 }

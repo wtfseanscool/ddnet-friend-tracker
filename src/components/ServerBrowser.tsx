@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Dialog } from '@headlessui/react';
 import {
   MagnifyingGlassIcon,
@@ -20,20 +20,29 @@ import { useAppStore } from '../store';
 
 interface ServerBrowserProps {
   onClose?: () => void;
+  highlightServer?: string; // Server name to highlight and scroll to
 }
 
 type SortColumn = 'name' | 'type' | 'map' | 'players' | 'ping';
 type SortDirection = 'asc' | 'desc';
 
-export function ServerBrowser({ onClose }: ServerBrowserProps) {
+export function ServerBrowser({
+  onClose,
+  highlightServer,
+}: ServerBrowserProps) {
   const { servers, isLoading, refreshServers } = useServerData();
   const { friends } = useAppStore();
+  const serverListRef = useRef<HTMLDivElement>(null);
 
   // State variables
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedGameType, setSelectedGameType] = useState<string>('all');
-  const [showKOGOnly, setShowKOGOnly] = useState(true); // Default to KOG ONLY
+  const [showKOGOnly, setShowKOGOnly] = useState(() => {
+    // Load from localStorage, default to true for first time
+    const saved = localStorage.getItem('ddnet-server-browser-kog-filter');
+    return saved !== null ? JSON.parse(saved) : true;
+  });
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [sortColumn, setSortColumn] = useState<SortColumn>('players');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
@@ -63,6 +72,14 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
     );
   }, [favorites]);
 
+  // Save KOG filter state to localStorage when it changes
+  useEffect(() => {
+    localStorage.setItem(
+      'ddnet-server-browser-kog-filter',
+      JSON.stringify(showKOGOnly)
+    );
+  }, [showKOGOnly]);
+
   // Debounce search query to improve performance
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,41 +89,112 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  // Scroll to and highlight target server
+  useEffect(() => {
+    if (highlightServer && servers.length > 0 && serverListRef.current) {
+      const timer = setTimeout(() => {
+        const targetElement = document.querySelector(
+          `[data-server-name="${highlightServer}"]`
+        );
+        if (targetElement) {
+          targetElement.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          });
+        }
+      }, 500); // Delay to ensure DOM is ready
+
+      return () => clearTimeout(timer);
+    }
+  }, [highlightServer, servers]);
+
   const gameTypes = useMemo(() => {
     const types = new Set(servers.map((s) => s.gameType));
     return Array.from(types).sort();
   }, [servers]);
 
+  // Check if highlighted server would be filtered out by current filters
+  const isHighlightedServerFiltered = useMemo(() => {
+    if (!highlightServer) return false;
+
+    const targetServer = servers.find((s) => s.name === highlightServer);
+    if (!targetServer) return false;
+
+    // Check each filter condition
+    // Search filter
+    if (debouncedSearchQuery) {
+      const query = debouncedSearchQuery.toLowerCase();
+      const matchesSearch =
+        targetServer.name.toLowerCase().includes(query) ||
+        targetServer.gameType.toLowerCase().includes(query) ||
+        targetServer.mapName.toLowerCase().includes(query);
+      if (!matchesSearch) return true;
+    }
+
+    // Game type filter
+    if (
+      selectedGameType !== 'all' &&
+      targetServer.gameType !== selectedGameType
+    ) {
+      return true;
+    }
+
+    // KOG filter
+    if (showKOGOnly && !targetServer.isKOG) {
+      return true;
+    }
+
+    // Favorites filter
+    if (showFavoritesOnly && !favorites.has(targetServer.id)) {
+      return true;
+    }
+
+    return false;
+  }, [
+    highlightServer,
+    servers,
+    debouncedSearchQuery,
+    selectedGameType,
+    showKOGOnly,
+    showFavoritesOnly,
+    favorites,
+  ]);
+
   const filteredServers = useMemo(() => {
     // Start with a copy of the servers array to avoid mutating the original
     let filtered = [...servers];
 
-    // Filter by search query (using debounced query)
-    if (debouncedSearchQuery) {
-      const query = debouncedSearchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (server) =>
-          server.name.toLowerCase().includes(query) ||
-          server.gameType.toLowerCase().includes(query) ||
-          server.mapName.toLowerCase().includes(query)
-      );
-    }
+    // Only disable filters if the highlighted server would be filtered out
+    const shouldDisableFilters = highlightServer && isHighlightedServerFiltered;
 
-    // Filter by game type
-    if (selectedGameType !== 'all') {
-      filtered = filtered.filter(
-        (server) => server.gameType === selectedGameType
-      );
-    }
+    if (!shouldDisableFilters) {
+      // Filter by search query (using debounced query)
+      if (debouncedSearchQuery) {
+        const query = debouncedSearchQuery.toLowerCase();
+        filtered = filtered.filter(
+          (server) =>
+            server.name.toLowerCase().includes(query) ||
+            server.gameType.toLowerCase().includes(query) ||
+            server.mapName.toLowerCase().includes(query)
+        );
+      }
 
-    // Filter by KOG
-    if (showKOGOnly) {
-      filtered = filtered.filter((server) => server.isKOG);
-    }
+      // Filter by game type
+      if (selectedGameType !== 'all') {
+        filtered = filtered.filter(
+          (server) => server.gameType === selectedGameType
+        );
+      }
 
-    // Filter by favorites
-    if (showFavoritesOnly) {
-      filtered = filtered.filter((server) => favorites.has(server.id));
+      // Filter by KOG
+      if (showKOGOnly) {
+        filtered = filtered.filter((server) => server.isKOG);
+      }
+
+      // Filter by favorites
+      if (showFavoritesOnly) {
+        filtered = filtered.filter((server) => favorites.has(server.id));
+      }
     }
 
     return filtered;
@@ -117,6 +205,8 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
     showKOGOnly,
     showFavoritesOnly,
     favorites,
+    highlightServer,
+    isHighlightedServerFiltered,
   ]);
 
   // Use ping data for filtered servers only
@@ -251,6 +341,17 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
 
           {/* Filters */}
           <div className="p-3 border-b border-gray-200 dark:border-dark-border-primary">
+            {/* Show notice when filters are temporarily disabled */}
+            {highlightServer && isHighlightedServerFiltered && (
+              <div className="mb-3 p-2 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md">
+                <p className="text-sm text-blue-700 dark:text-blue-300">
+                  <span className="font-medium">
+                    Filters temporarily disabled
+                  </span>{' '}
+                  to show highlighted server: {highlightServer}
+                </p>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               {/* Search */}
               <div className="relative flex-1 min-w-64">
@@ -402,7 +503,10 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
                 </div>
 
                 {/* Table Body */}
-                <div className="divide-y divide-gray-100 dark:divide-dark-border-primary">
+                <div
+                  ref={serverListRef}
+                  className="divide-y divide-gray-100 dark:divide-dark-border-primary"
+                >
                   {sortedFilteredServers.length === 0 ? (
                     <div className="p-8 text-center text-gray-500 dark:text-dark-text-secondary">
                       {searchQuery && !debouncedSearchQuery ? (
@@ -425,6 +529,7 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
                         isPinging={isServerPinging(server.id)}
                         onServerClick={handleServerClick}
                         friendsInServer={getFriendsInServer(server)}
+                        isHighlighted={highlightServer === server.name}
                       />
                     ))
                   )}
@@ -454,6 +559,7 @@ interface ServerTableRowProps {
   isPinging: boolean;
   onServerClick: (server: ParsedServer) => void;
   friendsInServer: string[];
+  isHighlighted?: boolean;
 }
 
 function ServerTableRow({
@@ -464,6 +570,7 @@ function ServerTableRow({
   isPinging,
   onServerClick,
   friendsInServer,
+  isHighlighted = false,
 }: ServerTableRowProps) {
   const getLocationFlag = (server: ParsedServer) => {
     // Use the same region detection logic as ping calculation for accurate flags
@@ -538,9 +645,14 @@ function ServerTableRow({
 
   return (
     <div
-      className="grid grid-cols-12 gap-2 px-3 py-1.5 text-sm hover:bg-blue-50 dark:hover:bg-dark-surface-hover transition-colors border-b border-gray-100 dark:border-dark-border-primary cursor-pointer"
+      className={`grid grid-cols-12 gap-2 px-3 py-1.5 text-sm transition-colors border-b border-gray-100 dark:border-dark-border-primary cursor-pointer ${
+        isHighlighted
+          ? 'bg-dark-accent-primary/20 border-dark-accent-primary hover:bg-dark-accent-primary/30'
+          : 'hover:bg-blue-50 dark:hover:bg-dark-surface-hover'
+      }`}
       onClick={() => onServerClick(server)}
       title="Click to view players in this server"
+      data-server-name={server.name}
     >
       {/* Name Column */}
       <div className="col-span-5 flex items-center gap-2 min-w-0">
