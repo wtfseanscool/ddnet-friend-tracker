@@ -1,3 +1,8 @@
+// CRITICAL: Add GPU crash prevention BEFORE importing Electron
+process.env.ELECTRON_DISABLE_GPU = '1';
+process.env.ELECTRON_DISABLE_GPU_SANDBOX = '1';
+process.env.ELECTRON_DISABLE_SOFTWARE_RASTERIZER = '1';
+
 const {
   app,
   BrowserWindow,
@@ -8,7 +13,15 @@ const {
   shell,
 } = require('electron');
 const path = require('path');
-const isDev = true; // Force development mode for now
+// Check if we're in development mode
+// 1. Explicit NODE_ENV=development
+// 2. ELECTRON_DEV environment variable (for electron:dev script)
+// 3. Running from source AND no dist folder exists (fallback)
+const isDev =
+  process.env.NODE_ENV === 'development' ||
+  process.env.ELECTRON_DEV === 'true' ||
+  (!app.isPackaged &&
+    !require('fs').existsSync(path.join(__dirname, '../dist/index.html')));
 
 let mainWindow;
 let tray;
@@ -34,12 +47,43 @@ function createWindow() {
   // Completely remove the menu bar (no Alt key access)
   Menu.setApplicationMenu(null);
 
-  // Load the app
+  // Load the app using proper Electron methods like professional apps
+  console.log('=== Electron App Loading ===');
+  console.log('NODE_ENV:', process.env.NODE_ENV);
+  console.log('ELECTRON_DEV:', process.env.ELECTRON_DEV);
+  console.log('Is packaged:', app.isPackaged);
+  console.log('Development mode:', isDev);
+
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    const devURL = 'http://localhost:5174';
+    console.log('Loading development server from:', devURL);
+
+    // Add error handling for development server connection
+    mainWindow.webContents.on(
+      'did-fail-load',
+      (event, errorCode, errorDescription, validatedURL) => {
+        console.error(
+          'Failed to load dev server:',
+          errorCode,
+          errorDescription
+        );
+        console.error('Make sure the dev server is running with: npm run dev');
+      }
+    );
+
+    mainWindow.loadURL(devURL);
     mainWindow.webContents.openDevTools();
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    // Use loadFile for packaged apps like professional Electron apps
+    const indexPath = path.join(app.getAppPath(), 'dist', 'index.html');
+    console.log('Loading production build from:', indexPath);
+    console.log('File exists:', require('fs').existsSync(indexPath));
+
+    if (!require('fs').existsSync(indexPath)) {
+      console.error('Production build not found! Run: npm run build:electron');
+    }
+
+    mainWindow.loadFile(indexPath);
   }
 
   // Show window when ready
@@ -50,6 +94,24 @@ function createWindow() {
     if (isDev) {
       mainWindow.focus();
     }
+  });
+
+  // Handle loading errors
+  mainWindow.webContents.on(
+    'did-fail-load',
+    (event, errorCode, errorDescription, validatedURL) => {
+      console.error(
+        'Failed to load:',
+        errorCode,
+        errorDescription,
+        validatedURL
+      );
+    }
+  );
+
+  // Log when page finishes loading
+  mainWindow.webContents.on('did-finish-load', () => {
+    console.log('Page finished loading successfully');
   });
 
   // Handle window closed
@@ -69,55 +131,15 @@ function createWindow() {
       event.preventDefault();
 
       try {
-        // Call the window function directly with enhanced styling
+        // Call the React component exit dialog
         const choice = await mainWindow.webContents.executeJavaScript(`
           (function() {
             if (typeof window.handleWindowClose === 'function') {
               return window.handleWindowClose();
             } else {
-              // Create a styled modal that matches the app theme
-              return new Promise((resolve) => {
-                // Create backdrop
-                const backdrop = document.createElement('div');
-                backdrop.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; z-index: 9999;';
-                
-                // Create modal
-                const modal = document.createElement('div');
-                modal.style.cssText = 'background: #1e1e28; border-radius: 8px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); max-width: 400px; width: 90%; padding: 24px; color: #e4e4e7; font-family: system-ui, -apple-system, sans-serif;';
-                
-                modal.innerHTML = '<div style="margin-bottom: 16px;"><h3 style="font-size: 18px; font-weight: 600; margin: 0 0 8px 0; color: #e4e4e7;">Close DDNet Friend Tracker</h3><p style="margin: 0; color: #a8a8b3; font-size: 14px; line-height: 1.5;">What would you like to do when closing the application?</p></div><div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;"><label style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; transition: background-color 0.2s;"><input type="radio" name="exitChoice" value="tray" checked style="accent-color: #8b5cf6;"><div><div style="font-weight: 500; color: #e4e4e7;">Minimize to tray</div><div style="font-size: 12px; color: #7a7a85;">Keep running in the background</div></div></label><label style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; transition: background-color 0.2s;"><input type="radio" name="exitChoice" value="quit" style="accent-color: #8b5cf6;"><div><div style="font-weight: 500; color: #e4e4e7;">Quit application</div><div style="font-size: 12px; color: #7a7a85;">Close completely</div></div></label></div><div style="display: flex; justify-content: flex-end; gap: 8px;"><button id="cancelBtn" style="padding: 8px 16px; border: 1px solid #2a2a38; background: transparent; color: #a8a8b3; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s;">Cancel</button><button id="confirmBtn" style="padding: 8px 16px; border: none; background: #8b5cf6; color: white; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background-color 0.2s;">Confirm</button></div>';
-                
-                backdrop.appendChild(modal);
-                document.body.appendChild(backdrop);
-                
-                // Handle button clicks
-                const cancelBtn = modal.querySelector('#cancelBtn');
-                const confirmBtn = modal.querySelector('#confirmBtn');
-                
-                cancelBtn.onclick = () => {
-                  document.body.removeChild(backdrop);
-                  resolve({ action: 'cancel', remember: false });
-                };
-                
-                confirmBtn.onclick = () => {
-                  const selected = modal.querySelector('input[name="exitChoice"]:checked').value;
-                  document.body.removeChild(backdrop);
-                  resolve({ action: selected, remember: false });
-                };
-                
-                // Handle escape key
-                const handleEscape = (e) => {
-                  if (e.key === 'Escape') {
-                    document.body.removeChild(backdrop);
-                    document.removeEventListener('keydown', handleEscape);
-                    resolve({ action: 'cancel', remember: false });
-                  }
-                };
-                document.addEventListener('keydown', handleEscape);
-                
-                // Focus the confirm button
-                setTimeout(() => confirmBtn.focus(), 100);
-              });
+              // Fallback if React component isn't loaded yet
+              console.warn('React exit dialog not available, using simple fallback');
+              return { action: 'tray', remember: false };
             }
           })()
         `);
@@ -302,6 +324,34 @@ function createTray() {
 
 // Fix GPU process crashes by disabling hardware acceleration
 app.disableHardwareAcceleration();
+
+// Comprehensive GPU crash prevention and performance flags
+app.commandLine.appendSwitch('--no-sandbox');
+app.commandLine.appendSwitch('--disable-gpu');
+app.commandLine.appendSwitch('--disable-gpu-compositing');
+app.commandLine.appendSwitch('--disable-gpu-rasterization');
+app.commandLine.appendSwitch('--disable-gpu-sandbox');
+app.commandLine.appendSwitch('--disable-software-rasterizer');
+app.commandLine.appendSwitch('--disable-background-timer-throttling');
+app.commandLine.appendSwitch('--disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('--disable-renderer-backgrounding');
+app.commandLine.appendSwitch(
+  '--disable-features',
+  'VizDisplayCompositor,VizHitTestSurfaceLayer'
+);
+app.commandLine.appendSwitch('--force-cpu-draw');
+app.commandLine.appendSwitch('--disable-accelerated-2d-canvas');
+app.commandLine.appendSwitch('--disable-accelerated-jpeg-decoding');
+app.commandLine.appendSwitch('--disable-accelerated-mjpeg-decode');
+app.commandLine.appendSwitch('--disable-accelerated-video-decode');
+app.commandLine.appendSwitch('--disable-accelerated-video-encode');
+app.commandLine.appendSwitch('--disable-gpu-process-crash-limit');
+app.commandLine.appendSwitch(
+  '--disable-gpu-process-for-dx12-vulkan-info-collection'
+);
+app.commandLine.appendSwitch('--disable-in-process-stack-traces');
+app.commandLine.appendSwitch('--disable-logging');
+app.commandLine.appendSwitch('--silent-debugger-extension-api');
 
 // App event handlers
 app.whenReady().then(() => {

@@ -30,15 +30,34 @@ export class BackgroundService {
       navigator.userAgent.toLowerCase().includes('electron') ||
       !!(window as any).require;
 
-    // Check if in development mode
-    const isDevelopment = import.meta.env.DEV;
+    // Check if in development mode using multiple indicators
+    // For Electron: Only consider it development if it's loading from the dev server
+    // For Web: Check various development indicators
+    let isDevelopment = false;
+
+    if (this.isElectron) {
+      // In Electron, only consider it development if loading from dev server
+      isDevelopment =
+        window.location.protocol === 'http:' &&
+        window.location.hostname === 'localhost' &&
+        window.location.port === '5173';
+    } else {
+      // In web browsers, use broader development detection
+      const isLocalhost =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      const isDevPort = window.location.port === '5173'; // Vite dev server port
+      const isViteDev = import.meta.env.DEV;
+
+      isDevelopment = isLocalhost && (isDevPort || isViteDev);
+    }
 
     // Only enable background service in production PWA web mode (not Electron or dev)
     this.isEnabled =
       !this.isElectron && !isDevelopment && 'serviceWorker' in navigator;
 
     logger.log(
-      `BackgroundService: Environment check - Electron: ${this.isElectron}, Development: ${isDevelopment}, Enabled: ${this.isEnabled}`
+      `BackgroundService: Environment check - Electron: ${this.isElectron}, Development: ${isDevelopment} (protocol: ${window.location.protocol}, hostname: ${window.location.hostname}, port: ${window.location.port}), Enabled: ${this.isEnabled}`
     );
   }
 
@@ -160,8 +179,8 @@ export class BackgroundService {
   private startBackgroundSync(intervalMinutes: number): void {
     if (!this.isEnabled) return;
 
-    // Use a longer interval for background to be more battery-friendly
-    const backgroundInterval = Math.max(intervalMinutes * 2, 5); // At least 5 minutes
+    // Use the user-defined refresh interval (no battery-friendly adjustment)
+    const backgroundInterval = intervalMinutes;
 
     logger.log(
       `BackgroundService: Starting background sync every ${backgroundInterval} minutes`

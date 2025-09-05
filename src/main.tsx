@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
+import logger from './utils/logger';
 import './index.css';
 
 // Create a client
@@ -27,19 +28,19 @@ if (!isElectron && !isDevelopment && 'serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js')
       .then((registration) => {
-        console.log('SW registered: ', registration);
+        logger.info('SW registered: ', registration);
       })
       .catch((registrationError) => {
-        console.log('SW registration failed: ', registrationError);
+        logger.error('SW registration failed: ', registrationError);
       });
   });
 } else {
   if (isDevelopment) {
-    console.log('Service Worker registration skipped - development mode');
+    logger.debug('Service Worker registration skipped - development mode');
   } else if (isElectron) {
-    console.log('Service Worker registration skipped - running in Electron');
+    logger.debug('Service Worker registration skipped - running in Electron');
   } else {
-    console.log('Service Worker registration skipped - not supported');
+    logger.debug('Service Worker registration skipped - not supported');
   }
 }
 

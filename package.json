@@ -6,18 +6,27 @@
   "main": "electron/main.cjs",
   "homepage": "./",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "build:gh-pages": "cross-env NODE_ENV=production npm run build",
+    "dev": "concurrently \"npm run dev:web\" \"npm run electron:dev\" --names \"web,electron\" --prefix-colors \"blue,green\"",
+    "dev:web": "vite",
+    "build": "npm run build:web && npm run build:electron",
+    "build:web": "cross-env NODE_ENV=production tsc && vite build",
+    "build:electron": "cross-env NODE_ENV=production tsc && vite build --config vite.config.electron.ts",
+    "build:gh-pages": "cross-env NODE_ENV=production npm run build:web",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "vitest",
     "predeploy": "npm run build:gh-pages",
     "deploy": "gh-pages -d dist",
-    "electron": "electron .",
-    "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:pack": "npm run build && electron-builder",
-    "electron:dist": "npm run build && electron-builder --publish=never"
+    "electron": "cross-env NODE_ENV=production electron .",
+    "electron:dev": "node scripts/dev-electron.cjs",
+    "electron:dev:ps": "powershell -ExecutionPolicy Bypass -File scripts/dev-electron.ps1",
+    "electron:dev:simple": "start \"Dev Server\" npm run dev && timeout /t 3 && cross-env ELECTRON_DEV=true electron .",
+    "dev:electron-only": "node scripts/dev-electron.cjs",
+    "dev:build-and-run": "powershell -ExecutionPolicy Bypass -File scripts/build-and-run.ps1",
+    "electron:pack": "npm run build:electron && electron-builder",
+    "electron:dist": "npm run build:electron && electron-builder --publish=never",
+    "electron:dist-portable": "npm run build:web && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --dir --publish=never",
+    "electron:dist-manual": "node build-electron-dist.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",
@@ -75,17 +84,45 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "node_modules/**/*"
+      "!build",
+      "!scripts",
+      "!src",
+      "!public"
+    ],
+    "extraResources": [
+      {
+        "from": "public",
+        "to": "public",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "mac": {
       "category": "public.app-category.games",
       "target": "dmg"
     },
     "win": {
-      "target": "nsis"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "linux": {
       "target": "AppImage"
-    }
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "DDNet Friend Tracker"
+    },
+    "compression": "store",
+    "nodeGypRebuild": false,
+    "buildDependenciesFromSource": false
   }
 }

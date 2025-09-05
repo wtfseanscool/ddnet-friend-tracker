@@ -4,17 +4,26 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
-  // Configure base path for GitHub Pages
-  base: process.env.NODE_ENV === 'production' ? '/ddnet-friend-tracker/' : '/',
+  // Configure base path - use relative paths for Electron, absolute for GitHub Pages
+  base:
+    process.env.ELECTRON_BUILD === 'true'
+      ? './'
+      : process.env.NODE_ENV === 'production'
+        ? '/ddnet-friend-tracker/'
+        : '/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
-    // Ensure proper asset handling for GitHub Pages
+    // Ensure proper asset handling
     rollupOptions: {
       output: {
         manualChunks: undefined,
       },
     },
+  },
+  server: {
+    port: 5174,
+    strictPort: true,
   },
   test: {
     globals: true,
