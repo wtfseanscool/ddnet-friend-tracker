@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { Dialog } from '@headlessui/react';
 import {
   MagnifyingGlassIcon,
   ArrowPathIcon,
@@ -211,219 +212,227 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-dark-surface-primary rounded-lg shadow-xl w-full max-w-6xl h-5/6 flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-dark-border-primary">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-dark-text-primary flex items-center gap-2">
-            <ServerIcon className="w-6 h-6" />
-            DDNet Server Browser
-          </h2>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleRefresh}
-              disabled={isLoading || isPingLoading}
-              className="p-2 text-gray-500 hover:text-gray-700 dark:text-dark-text-secondary dark:hover:text-dark-text-primary disabled:opacity-50"
-              title="Refresh servers and ping data"
-            >
-              <ArrowPathIcon
-                className={`w-5 h-5 ${isLoading || isPingLoading ? 'animate-spin' : ''}`}
-              />
-            </button>
-            {onClose && (
+    <Dialog
+      open={true}
+      onClose={onClose || (() => {})}
+      className="relative z-50"
+    >
+      <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
+
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <Dialog.Panel className="bg-white dark:bg-dark-surface-primary rounded-lg shadow-xl w-full max-w-6xl h-5/6 flex flex-col mx-auto">
+          {/* Header */}
+          <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-dark-border-primary">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-dark-text-primary flex items-center gap-2">
+              <ServerIcon className="w-6 h-6" />
+              DDNet Server Browser
+            </h2>
+            <div className="flex items-center gap-2">
               <button
-                onClick={onClose}
-                className="text-gray-500 hover:text-gray-700 dark:text-dark-text-secondary dark:hover:text-dark-text-primary"
+                onClick={handleRefresh}
+                disabled={isLoading || isPingLoading}
+                className="p-2 text-gray-500 hover:text-gray-700 dark:text-dark-text-secondary dark:hover:text-dark-text-primary disabled:opacity-50"
+                title="Refresh servers and ping data"
               >
-                ✕
+                <ArrowPathIcon
+                  className={`w-5 h-5 ${isLoading || isPingLoading ? 'animate-spin' : ''}`}
+                />
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="p-3 border-b border-gray-200 dark:border-dark-border-primary">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search */}
-            <div className="relative flex-1 min-w-64">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search servers, maps, or game types..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-gray-900 dark:text-dark-text-primary placeholder-gray-500 dark:placeholder-dark-text-tertiary focus:ring-1 focus:ring-dark-accent-primary focus:border-dark-accent-primary"
-              />
-            </div>
-
-            {/* Game Type Filter */}
-            <select
-              value={selectedGameType}
-              onChange={(e) => setSelectedGameType(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-gray-900 dark:text-dark-text-primary focus:ring-1 focus:ring-dark-accent-primary"
-            >
-              <option value="all">All Types</option>
-              {gameTypes.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-
-            {/* KOG Filter */}
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-dark-text-secondary">
-              <input
-                type="checkbox"
-                checked={showKOGOnly}
-                onChange={(e) => setShowKOGOnly(e.target.checked)}
-                className="rounded border-gray-300 dark:border-dark-border-primary text-dark-accent-primary focus:ring-dark-accent-primary"
-              />
-              KOG Only
-            </label>
-
-            {/* Favorites Filter */}
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-dark-text-secondary">
-              <input
-                type="checkbox"
-                checked={showFavoritesOnly}
-                onChange={(e) => setShowFavoritesOnly(e.target.checked)}
-                className="rounded border-gray-300 dark:border-dark-border-primary text-red-600 focus:ring-red-500"
-              />
-              <HeartIcon className="w-4 h-4" />
-              Favorites
-            </label>
-
-            {/* Server Count */}
-            <div className="text-sm text-gray-500 dark:text-dark-text-tertiary ml-auto">
-              {sortedFilteredServers.length} of {servers.length} servers
+              {onClose && (
+                <button
+                  onClick={onClose}
+                  className="text-gray-500 hover:text-gray-700 dark:text-dark-text-secondary dark:hover:text-dark-text-primary"
+                >
+                  ✕
+                </button>
+              )}
             </div>
           </div>
-        </div>
 
-        {/* Server Table */}
-        <div className="flex-1 overflow-auto">
-          {isLoading && servers.length === 0 ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <ArrowPathIcon className="w-8 h-8 animate-spin mx-auto mb-2 text-gray-400" />
-                <p className="text-gray-500 dark:text-dark-text-secondary">
-                  Loading servers...
-                </p>
+          {/* Filters */}
+          <div className="p-3 border-b border-gray-200 dark:border-dark-border-primary">
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Search */}
+              <div className="relative flex-1 min-w-64">
+                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search servers, maps, or game types..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-gray-900 dark:text-dark-text-primary placeholder-gray-500 dark:placeholder-dark-text-tertiary focus:ring-1 focus:ring-dark-accent-primary focus:border-dark-accent-primary"
+                />
+              </div>
+
+              {/* Game Type Filter */}
+              <select
+                value={selectedGameType}
+                onChange={(e) => setSelectedGameType(e.target.value)}
+                className="px-3 py-2 text-sm border border-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-gray-900 dark:text-dark-text-primary focus:ring-1 focus:ring-dark-accent-primary"
+              >
+                <option value="all">All Types</option>
+                {gameTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+
+              {/* KOG Filter */}
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-dark-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={showKOGOnly}
+                  onChange={(e) => setShowKOGOnly(e.target.checked)}
+                  className="rounded border-gray-300 dark:border-dark-border-primary text-dark-accent-primary focus:ring-dark-accent-primary"
+                />
+                KOG Only
+              </label>
+
+              {/* Favorites Filter */}
+              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-dark-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={showFavoritesOnly}
+                  onChange={(e) => setShowFavoritesOnly(e.target.checked)}
+                  className="rounded border-gray-300 dark:border-dark-border-primary text-red-600 focus:ring-red-500"
+                />
+                <HeartIcon className="w-4 h-4" />
+                Favorites
+              </label>
+
+              {/* Server Count */}
+              <div className="text-sm text-gray-500 dark:text-dark-text-tertiary ml-auto">
+                {sortedFilteredServers.length} of {servers.length} servers
               </div>
             </div>
-          ) : (
-            <div className="min-w-full">
-              {/* Table Header */}
-              <div className="bg-gray-100 dark:bg-dark-surface-tertiary border-b border-gray-300 dark:border-dark-border-primary sticky top-0 z-10">
-                <div className="grid grid-cols-12 gap-2 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-dark-text-primary uppercase tracking-wide">
-                  {/* Name Column */}
-                  <div
-                    className="col-span-5 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
-                    onClick={() => handleSort('name')}
-                  >
-                    Name
-                    {sortColumn === 'name' &&
-                      (sortDirection === 'asc' ? (
-                        <ChevronUpIcon className="w-3 h-3" />
-                      ) : (
-                        <ChevronDownIcon className="w-3 h-3" />
-                      ))}
-                  </div>
+          </div>
 
-                  {/* Type Column */}
-                  <div
-                    className="col-span-2 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
-                    onClick={() => handleSort('type')}
-                  >
-                    Type
-                    {sortColumn === 'type' &&
-                      (sortDirection === 'asc' ? (
-                        <ChevronUpIcon className="w-3 h-3" />
-                      ) : (
-                        <ChevronDownIcon className="w-3 h-3" />
-                      ))}
-                  </div>
-
-                  {/* Map Column */}
-                  <div
-                    className="col-span-2 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
-                    onClick={() => handleSort('map')}
-                  >
-                    Map
-                    {sortColumn === 'map' &&
-                      (sortDirection === 'asc' ? (
-                        <ChevronUpIcon className="w-3 h-3" />
-                      ) : (
-                        <ChevronDownIcon className="w-3 h-3" />
-                      ))}
-                  </div>
-
-                  {/* Friends Column */}
-                  <div className="col-span-1 flex items-center justify-center">
-                    <UsersIcon className="w-3 h-3" />
-                  </div>
-
-                  {/* Players Column */}
-                  <div
-                    className="col-span-1 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary justify-center"
-                    onClick={() => handleSort('players')}
-                  >
-                    Players
-                    {sortColumn === 'players' &&
-                      (sortDirection === 'asc' ? (
-                        <ChevronUpIcon className="w-3 h-3" />
-                      ) : (
-                        <ChevronDownIcon className="w-3 h-3" />
-                      ))}
-                  </div>
-
-                  {/* Ping Column */}
-                  <div
-                    className="col-span-1 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary justify-center"
-                    onClick={() => handleSort('ping')}
-                  >
-                    Ping
-                    {sortColumn === 'ping' &&
-                      (sortDirection === 'asc' ? (
-                        <ChevronUpIcon className="w-3 h-3" />
-                      ) : (
-                        <ChevronDownIcon className="w-3 h-3" />
-                      ))}
-                  </div>
+          {/* Server Table */}
+          <div className="flex-1 overflow-auto">
+            {isLoading && servers.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center">
+                  <ArrowPathIcon className="w-8 h-8 animate-spin mx-auto mb-2 text-gray-400" />
+                  <p className="text-gray-500 dark:text-dark-text-secondary">
+                    Loading servers...
+                  </p>
                 </div>
               </div>
+            ) : (
+              <div className="min-w-full">
+                {/* Table Header */}
+                <div className="bg-gray-100 dark:bg-dark-surface-tertiary border-b border-gray-300 dark:border-dark-border-primary sticky top-0 z-10">
+                  <div className="grid grid-cols-12 gap-2 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-dark-text-primary uppercase tracking-wide">
+                    {/* Name Column */}
+                    <div
+                      className="col-span-5 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
+                      onClick={() => handleSort('name')}
+                    >
+                      Name
+                      {sortColumn === 'name' &&
+                        (sortDirection === 'asc' ? (
+                          <ChevronUpIcon className="w-3 h-3" />
+                        ) : (
+                          <ChevronDownIcon className="w-3 h-3" />
+                        ))}
+                    </div>
 
-              {/* Table Body */}
-              <div className="divide-y divide-gray-100 dark:divide-dark-border-primary">
-                {sortedFilteredServers.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500 dark:text-dark-text-secondary">
-                    {searchQuery && !debouncedSearchQuery ? (
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                        <span>Searching...</span>
-                      </div>
-                    ) : (
-                      'No servers found matching your criteria'
-                    )}
+                    {/* Type Column */}
+                    <div
+                      className="col-span-2 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
+                      onClick={() => handleSort('type')}
+                    >
+                      Type
+                      {sortColumn === 'type' &&
+                        (sortDirection === 'asc' ? (
+                          <ChevronUpIcon className="w-3 h-3" />
+                        ) : (
+                          <ChevronDownIcon className="w-3 h-3" />
+                        ))}
+                    </div>
+
+                    {/* Map Column */}
+                    <div
+                      className="col-span-2 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
+                      onClick={() => handleSort('map')}
+                    >
+                      Map
+                      {sortColumn === 'map' &&
+                        (sortDirection === 'asc' ? (
+                          <ChevronUpIcon className="w-3 h-3" />
+                        ) : (
+                          <ChevronDownIcon className="w-3 h-3" />
+                        ))}
+                    </div>
+
+                    {/* Friends Column */}
+                    <div className="col-span-1 flex items-center justify-center">
+                      <UsersIcon className="w-3 h-3" />
+                    </div>
+
+                    {/* Players Column */}
+                    <div
+                      className="col-span-1 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary justify-center"
+                      onClick={() => handleSort('players')}
+                    >
+                      Players
+                      {sortColumn === 'players' &&
+                        (sortDirection === 'asc' ? (
+                          <ChevronUpIcon className="w-3 h-3" />
+                        ) : (
+                          <ChevronDownIcon className="w-3 h-3" />
+                        ))}
+                    </div>
+
+                    {/* Ping Column */}
+                    <div
+                      className="col-span-1 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary justify-center"
+                      onClick={() => handleSort('ping')}
+                    >
+                      Ping
+                      {sortColumn === 'ping' &&
+                        (sortDirection === 'asc' ? (
+                          <ChevronUpIcon className="w-3 h-3" />
+                        ) : (
+                          <ChevronDownIcon className="w-3 h-3" />
+                        ))}
+                    </div>
                   </div>
-                ) : (
-                  sortedFilteredServers.map((server) => (
-                    <ServerTableRow
-                      key={server.id}
-                      server={server}
-                      isFavorite={favorites.has(server.id)}
-                      onToggleFavorite={() => toggleFavorite(server.id)}
-                      ping={getPing(server.id)}
-                      isPinging={isServerPinging(server.id)}
-                      onServerClick={handleServerClick}
-                      friendsInServer={getFriendsInServer(server)}
-                    />
-                  ))
-                )}
+                </div>
+
+                {/* Table Body */}
+                <div className="divide-y divide-gray-100 dark:divide-dark-border-primary">
+                  {sortedFilteredServers.length === 0 ? (
+                    <div className="p-8 text-center text-gray-500 dark:text-dark-text-secondary">
+                      {searchQuery && !debouncedSearchQuery ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                          <span>Searching...</span>
+                        </div>
+                      ) : (
+                        'No servers found matching your criteria'
+                      )}
+                    </div>
+                  ) : (
+                    sortedFilteredServers.map((server) => (
+                      <ServerTableRow
+                        key={server.id}
+                        server={server}
+                        isFavorite={favorites.has(server.id)}
+                        onToggleFavorite={() => toggleFavorite(server.id)}
+                        ping={getPing(server.id)}
+                        isPinging={isServerPinging(server.id)}
+                        onServerClick={handleServerClick}
+                        friendsInServer={getFriendsInServer(server)}
+                      />
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </Dialog.Panel>
       </div>
 
       {/* Player List Modal */}
@@ -433,7 +442,7 @@ export function ServerBrowser({ onClose }: ServerBrowserProps) {
           onClose={() => setSelectedServer(null)}
         />
       )}
-    </div>
+    </Dialog>
   );
 }
 

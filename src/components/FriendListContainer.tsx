@@ -305,7 +305,9 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
     if (activeFriend && overId === 'root-area') {
       // Only move if not already in root
       if (activeFriend.folderId !== undefined) {
-        moveFriend(activeId, undefined);
+        // Move to bottom of root friends list
+        const lastRootFriendIndex = rootFriends.length;
+        moveFriend(activeId, undefined, lastRootFriendIndex);
       }
       return;
     }
