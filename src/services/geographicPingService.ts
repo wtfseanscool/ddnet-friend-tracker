@@ -292,9 +292,9 @@ class GeographicPingService {
     const basePing = userRegionLatencies?.get(serverRegion) || 100;
 
     // Debug logging
-    logger.log(
+    /*logger.log(
       `GeographicPingService: User=${this.userLocation}, Server="${server.name}" Location=${server.location} -> Region=${serverRegion}, BasePing=${basePing}`
-    );
+    );*/
 
     // Add realistic variation (±20ms)
     const variation = (Math.random() - 0.5) * 40;
@@ -307,9 +307,9 @@ class GeographicPingService {
     // Ensure reasonable bounds (15ms minimum, 500ms maximum)
     const result = Math.max(15, Math.min(500, Math.round(finalPing)));
 
-    logger.log(
+    /*ogger.log(
       `GeographicPingService: Final ping for ${server.id} (${server.location}): ${result}ms`
-    );
+    );*/
 
     return result;
   }
@@ -400,9 +400,9 @@ class GeographicPingService {
     // Check high-priority patterns first
     for (const { pattern, region } of highPriorityPatterns) {
       if (pattern.test(name)) {
-        logger.log(
+        /*logger.log(
           `GeographicPingService: Detected region from name "${serverName}" -> high-priority pattern "${pattern}" -> region "${region}"`
-        );
+        );*/
         return region;
       }
     }
@@ -544,9 +544,9 @@ class GeographicPingService {
 
         for (const { pattern, region } of explicitPatterns) {
           if (pattern.test(name)) {
-            logger.log(
+            /*logger.log(
               `GeographicPingService: Detected region from name "${serverName}" -> explicit pattern "${pattern}" -> region "${region}" (gaming context)`
-            );
+            );*/
             return region;
           }
         }

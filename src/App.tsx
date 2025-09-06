@@ -20,6 +20,9 @@ import logger from './utils/logger';
 function App() {
   const [errors, setErrors] = useState<string[]>([]);
   const [lastRefresh, setLastRefresh] = useState<Date>();
+  const [isDesktopLayout, setIsDesktopLayout] = useState(false);
+  const [showServerBrowser, setShowServerBrowser] = useState(true);
+  const [showActivityTimeline, setShowActivityTimeline] = useState(true);
   const hasInitialRefreshRef = useRef(false);
   const isInitialRefreshRef = useRef(false);
 
@@ -29,6 +32,17 @@ function App() {
 
   // Initialize background refresh functionality
   useBackgroundRefresh();
+
+  // Responsive breakpoint detection
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setIsDesktopLayout(window.innerWidth >= 1440); // Ultra-wide threshold
+    };
+
+    checkScreenSize();
+    window.addEventListener('resize', checkScreenSize);
+    return () => window.removeEventListener('resize', checkScreenSize);
+  }, []);
 
   // Initialize services on app start
   useEffect(() => {
@@ -354,11 +368,10 @@ function App() {
   return (
     <AppShell>
       <div className="flex flex-col h-screen">
-        {/* Header */}
-        <FriendManagementBar
-          onRefreshAll={refreshAllFriends}
-          isRefreshing={isRefreshing}
-        />
+        {/* Header - only show for mobile/tablet layouts */}
+        {!isDesktopLayout && (
+          <FriendManagementBar isRefreshing={isRefreshing} />
+        )}
 
         {/* Main Content */}
         <DashboardLayout
@@ -367,7 +380,15 @@ function App() {
           onNotificationSettings={handleNotificationSettings}
           onFolderNotificationSettings={handleFolderNotificationSettings}
           handleMoveToFolder={handleMoveToFolder}
+          onRefreshAll={refreshAllFriends}
           isRefreshing={isRefreshing}
+          isDesktopLayout={isDesktopLayout}
+          showServerBrowser={showServerBrowser}
+          showActivityTimeline={showActivityTimeline}
+          onToggleServerBrowser={() => setShowServerBrowser(!showServerBrowser)}
+          onToggleActivityTimeline={() =>
+            setShowActivityTimeline(!showActivityTimeline)
+          }
         />
 
         {/* Footer */}

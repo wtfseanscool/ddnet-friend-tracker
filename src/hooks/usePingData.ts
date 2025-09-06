@@ -103,7 +103,9 @@ export function usePingData({
 
   const refreshPings = useCallback(() => {
     logger.log('UsePingData: Manual refresh requested, clearing cache');
+    // Clear the service cache but preserve UI state during refresh
     pingService.clearCache();
+    // Don't clear pingState.pings here - let new measurements update them
     pingServers(servers, true); // Force refresh
   }, [servers, pingServers]);
 

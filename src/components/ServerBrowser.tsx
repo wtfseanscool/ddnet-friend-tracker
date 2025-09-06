@@ -580,7 +580,10 @@ export function ServerBrowser({
 
       {/* Table Header - Fixed, Full Width */}
       <div className="bg-gray-100 dark:bg-dark-surface-tertiary border-b border-gray-300 dark:border-dark-border-primary flex-shrink-0">
-        <div className="grid grid-cols-12 gap-2 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-dark-text-primary uppercase tracking-wide">
+        <div
+          className="grid grid-cols-12 gap-2 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-dark-text-primary uppercase tracking-wide"
+          style={{ marginRight: '8px' }}
+        >
           {/* Name Column */}
           <div
             className="col-span-5 flex items-center gap-1 cursor-pointer hover:text-gray-900 dark:hover:text-dark-accent-secondary"
@@ -625,7 +628,9 @@ export function ServerBrowser({
 
           {/* Friends Column */}
           <div className="col-span-1 flex items-center justify-center">
-            <UsersIcon className="w-3 h-3" />
+            <div className="p-1 rounded">
+              <UsersIcon className="w-3 h-3" />
+            </div>
           </div>
 
           {/* Players Column */}
@@ -773,6 +778,13 @@ function ServerTableRow({
   friendsInServer,
   isHighlighted = false,
 }: ServerTableRowProps) {
+  // Use a ref to store the last known ping value to preserve it during refresh
+  const lastKnownPingRef = useRef<number | undefined>(ping);
+
+  // Update the last known ping when we get a new value
+  if (ping !== undefined) {
+    lastKnownPingRef.current = ping;
+  }
   const getLocationFlag = (server: ParsedServer) => {
     // Use the same region detection logic as ping calculation for accurate flags
     const region = geographicPingService.getRegionFromServerName(server.name);
@@ -836,13 +848,16 @@ function ServerTableRow({
   };
 
   // Use real ping data or show loading state
+  // Preserve previous ping value during refresh, only show dots for never-measured servers
   const displayPing = (() => {
-    if (isPinging) return '...';
     if (ping !== undefined) return ping.toString();
-    return '...'; // Show loading while ping is being measured
+    if (lastKnownPingRef.current !== undefined)
+      return lastKnownPingRef.current.toString();
+    if (isPinging) return '...';
+    return '...'; // Show loading while ping is being measured for the first time
   })();
 
-  const pingValue = ping ?? 9999; // Use high value for sorting when ping is unknown
+  const pingValue = ping ?? lastKnownPingRef.current ?? 9999; // Use high value for sorting when ping is unknown
 
   return (
     <div
@@ -897,34 +912,29 @@ function ServerTableRow({
       </div>
 
       {/* Friends Column */}
-      <div className="col-span-1 flex items-center justify-center">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite();
-            }}
-            className="p-1 hover:bg-gray-200 dark:hover:bg-dark-surface-hover rounded transition-colors"
-            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            {isFavorite ? (
-              <HeartIconSolid className="w-3 h-3 text-red-500" />
-            ) : (
-              <HeartIcon className="w-3 h-3 text-gray-400 hover:text-red-500" />
-            )}
-          </button>
-          {friendsInServer.length > 0 && (
-            <div
-              className="flex items-center gap-1 text-green-600 dark:text-green-400"
-              title={`Friends online: ${friendsInServer.join(', ')}`}
-            >
-              <UsersIcon className="w-3 h-3" />
-              <span className="text-xs font-medium">
-                {friendsInServer.length}
-              </span>
-            </div>
+      <div className="col-span-1 flex items-center justify-center relative">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite();
+          }}
+          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-dark-surface-hover transition-colors"
+          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          {isFavorite ? (
+            <HeartIconSolid className="w-3 h-3 text-red-500" />
+          ) : (
+            <HeartIcon className="w-3 h-3 text-gray-400 hover:text-red-500" />
           )}
-        </div>
+        </button>
+        {friendsInServer.length > 0 && (
+          <div
+            className="absolute -right-1 -top-1 flex items-center justify-center w-4 h-4 bg-green-600 text-white rounded-full text-xs font-bold"
+            title={`Friends online: ${friendsInServer.join(', ')}`}
+          >
+            {friendsInServer.length}
+          </div>
+        )}
       </div>
 
       {/* Players Column */}
@@ -940,16 +950,22 @@ function ServerTableRow({
       <div className="col-span-1 flex items-center justify-center">
         <span
           className={`font-medium ${
-            isPinging || ping === undefined
+            isPinging &&
+            ping === undefined &&
+            lastKnownPingRef.current === undefined
               ? 'text-gray-400 dark:text-gray-500'
               : getPingColor(pingValue)
           }`}
           title={
-            isPinging
+            isPinging &&
+            ping === undefined &&
+            lastKnownPingRef.current === undefined
               ? 'Measuring ping...'
               : ping !== undefined
                 ? `${ping}ms`
-                : 'Ping measurement in progress'
+                : lastKnownPingRef.current !== undefined
+                  ? `${lastKnownPingRef.current}ms (refreshing...)`
+                  : 'Ping measurement in progress'
           }
         >
           {displayPing}
