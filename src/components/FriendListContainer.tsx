@@ -51,10 +51,11 @@ const RootDropZone: React.FC<{
   return (
     <div
       ref={setNodeRef}
-      className={`h-full overflow-y-auto scrollbar-thin p-4 space-y-3 transition-colors ${
+      className={`flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3 transition-colors min-h-0 ${
         shouldHighlight ? 'bg-ddnet-primary/5' : ''
       }`}
       onContextMenu={onContextMenu}
+      style={{ minHeight: '200px' }}
     >
       {children}
     </div>
@@ -173,6 +174,46 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [activeContextMenu, setActiveContextMenu]);
+
+  // Listen for modal server browser requests from dashboard
+  useEffect(() => {
+    const handleOpenModalServerBrowser = (event: CustomEvent) => {
+      const { serverName, serverId } = event.detail;
+
+      // Create a parsed server object for the modal
+      const parsedServer: ParsedServer = {
+        id: serverId || serverName,
+        name: serverName,
+        gameType: 'Unknown',
+        location: 'Unknown',
+        playerCount: 0,
+        maxPlayers: 64,
+        mapName: 'Unknown',
+        isPassworded: false,
+        requiresLogin: false,
+        isKOG: false,
+        connectedPlayers: [],
+        addresses: [],
+        version: 'Unknown',
+      };
+
+      setSelectedServer(parsedServer);
+      setHighlightServerName(serverId || serverName);
+      setShowServerBrowser(true);
+    };
+
+    window.addEventListener(
+      'openServerBrowserModal',
+      handleOpenModalServerBrowser as EventListener
+    );
+
+    return () => {
+      window.removeEventListener(
+        'openServerBrowserModal',
+        handleOpenModalServerBrowser as EventListener
+      );
+    };
+  }, []);
 
   // Custom collision detection with clear priority: folders first, then root
   const customCollisionDetection = (args: any) => {
@@ -394,7 +435,23 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
 
   // Server navigation handlers
   const handleOpenServerBrowser = (server: Server) => {
-    // Convert Server to ParsedServer format for the browser
+    // Check if we're in dashboard mode (screen width >= 1440px)
+    const isDashboardMode = window.innerWidth >= 1440;
+
+    if (isDashboardMode) {
+      // In dashboard mode, try to find and highlight in embedded browser
+      // We'll emit a custom event that the dashboard can listen to
+      const event = new CustomEvent('highlightServerInDashboard', {
+        detail: {
+          serverName: server.name,
+          serverId: server.name, // Use name as fallback, dashboard will find proper ID
+        },
+      });
+      window.dispatchEvent(event);
+      return;
+    }
+
+    // Fallback to modal for mobile/tablet
     const parsedServer: ParsedServer = {
       id: server.name, // Use name as ID since we don't have address
       name: server.name,
@@ -560,7 +617,7 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
 
   // Main content with folders and friends
   return (
-    <div className="flex-1 overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden min-h-0">
       <DndContext
         sensors={sensors}
         collisionDetection={customCollisionDetection}
@@ -707,6 +764,7 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
             setHighlightServerName(undefined);
           }}
           highlightServer={highlightServerName}
+          onHighlightCleared={() => setHighlightServerName(undefined)}
         />
       )}
 
