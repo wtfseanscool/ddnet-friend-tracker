@@ -2,7 +2,7 @@
  * Version management utility for cache busting and update detection
  */
 
-const APP_VERSION = '1.0.0'; // Update this when making breaking changes
+const APP_VERSION = '0.1.0'; // Update this when making breaking changes
 const VERSION_KEY = 'ddnet-friend-tracker-version';
 
 export class VersionManager {
