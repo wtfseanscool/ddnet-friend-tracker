@@ -347,27 +347,37 @@ const FriendManagementBar: React.FC<FriendManagementBarProps> = ({
                   </span>
                 </div>
 
-                {/* Refresh Interval */}
-                {autoRefreshEnabled && (
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm text-ddnet-gray-700 dark:text-dark-text-secondary">
-                      Every
-                    </span>
-                    <select
-                      value={autoRefreshInterval}
-                      onChange={(e) =>
-                        setAutoRefreshInterval(Number(e.target.value))
-                      }
-                      className="px-2 py-1 text-sm border border-ddnet-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-ddnet-gray-900 dark:text-dark-text-primary focus:outline-none focus:ring-2 focus:ring-dark-accent-primary"
-                    >
-                      {refreshIntervalOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                {/* Refresh Interval - Always reserve space */}
+                <div className="flex items-center space-x-2 min-w-[140px]">
+                  {autoRefreshEnabled ? (
+                    <>
+                      <span className="text-sm text-ddnet-gray-700 dark:text-dark-text-secondary">
+                        Every
+                      </span>
+                      <select
+                        value={autoRefreshInterval}
+                        onChange={(e) =>
+                          setAutoRefreshInterval(Number(e.target.value))
+                        }
+                        className="px-2 py-1 text-sm border border-ddnet-gray-300 dark:border-dark-border-primary rounded bg-white dark:bg-dark-surface-secondary text-ddnet-gray-900 dark:text-dark-text-primary focus:outline-none focus:ring-2 focus:ring-dark-accent-primary"
+                      >
+                        {refreshIntervalOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    // Reserve space when disabled to prevent layout shift
+                    <div className="opacity-0 pointer-events-none">
+                      <span className="text-sm">Every</span>
+                      <select className="px-2 py-1 text-sm border rounded ml-2">
+                        <option>1 minute</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

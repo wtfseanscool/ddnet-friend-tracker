@@ -12,6 +12,7 @@ import {
   Folder,
   NotificationSettings,
   ParsedServer,
+  ActivityEvent,
 } from '../types';
 import { ImportExportService } from '../services/importExport';
 
@@ -92,11 +93,20 @@ interface ServersStateSlice {
   updateLastServerRefresh: () => void;
 }
 
+// Activity State Slice
+interface ActivityStateSlice {
+  activityEvents: ActivityEvent[];
+  addActivityEvent: (event: Omit<ActivityEvent, 'id'>) => void;
+  removeActivityEvent: (eventId: string) => void;
+  clearAllActivityEvents: () => void;
+}
+
 // Combined Store Type
 type AppStore = UIStateSlice &
   FriendsStateSlice &
   SettingsStateSlice &
-  ServersStateSlice;
+  ServersStateSlice &
+  ActivityStateSlice;
 
 // Create the store
 export const useAppStore = create<AppStore>()(
@@ -136,6 +146,9 @@ export const useAppStore = create<AppStore>()(
       lastServerRefresh: 0,
       isRefreshingServers: false,
       serverStats: null,
+
+      // Activity State
+      activityEvents: [],
 
       // UI Actions
       setSelectedFriend: (friendId) =>
@@ -271,7 +284,71 @@ export const useAppStore = create<AppStore>()(
         set((state) => {
           const friend = state.friends.find((f) => f.id === friendId);
           if (friend) {
+            const oldStatus = friend.status;
+            const oldServer = friend.server?.name;
+
+            // Apply updates
             Object.assign(friend, updates);
+
+            // Log activity events based on notification settings
+            const notificationSettings = friend.notificationSettings;
+            const friendName = friend.nickname || friend.username;
+
+            // Log status changes
+            if (oldStatus !== updates.status && updates.status) {
+              if (
+                updates.status === 'online' &&
+                oldStatus === 'offline' &&
+                notificationSettings.onOnline
+              ) {
+                const newEvent: ActivityEvent = {
+                  id: crypto.randomUUID(),
+                  type: 'online',
+                  friendId: friend.id,
+                  friendName,
+                  timestamp: new Date(),
+                  serverName: updates.server?.name,
+                };
+                state.activityEvents.unshift(newEvent);
+              } else if (
+                updates.status === 'offline' &&
+                oldStatus === 'online' &&
+                notificationSettings.onOffline
+              ) {
+                const newEvent: ActivityEvent = {
+                  id: crypto.randomUUID(),
+                  type: 'offline',
+                  friendId: friend.id,
+                  friendName,
+                  timestamp: new Date(),
+                };
+                state.activityEvents.unshift(newEvent);
+              }
+            }
+
+            // Log server changes
+            if (
+              updates.server?.name &&
+              oldServer &&
+              updates.server.name !== oldServer &&
+              notificationSettings.onServerChange
+            ) {
+              const newEvent: ActivityEvent = {
+                id: crypto.randomUUID(),
+                type: 'server_change',
+                friendId: friend.id,
+                friendName,
+                timestamp: new Date(),
+                serverName: updates.server.name,
+                previousServerName: oldServer,
+              };
+              state.activityEvents.unshift(newEvent);
+            }
+
+            // Keep only the last 100 events to prevent memory issues
+            if (state.activityEvents.length > 100) {
+              state.activityEvents = state.activityEvents.slice(0, 100);
+            }
           }
         }),
 
@@ -437,6 +514,35 @@ export const useAppStore = create<AppStore>()(
           state.lastServerRefresh = Date.now();
         }),
 
+      // Activity Actions
+      addActivityEvent: (event) =>
+        set((state) => {
+          const newEvent: ActivityEvent = {
+            ...event,
+            id: crypto.randomUUID(),
+          };
+
+          // Add to beginning of array (most recent first)
+          state.activityEvents.unshift(newEvent);
+
+          // Keep only the last 100 events to prevent memory issues
+          if (state.activityEvents.length > 100) {
+            state.activityEvents = state.activityEvents.slice(0, 100);
+          }
+        }),
+
+      removeActivityEvent: (eventId) =>
+        set((state) => {
+          state.activityEvents = state.activityEvents.filter(
+            (event) => event.id !== eventId
+          );
+        }),
+
+      clearAllActivityEvents: () =>
+        set((state) => {
+          state.activityEvents = [];
+        }),
+
       // Import/Export Actions
       exportData: async () => {
         const state = get();
@@ -595,10 +701,21 @@ export const useAppStore = create<AppStore>()(
         exitBehavior: state.exitBehavior,
         theme: state.theme,
         expandedFolders: Array.from(state.expandedFolders),
+        activityEvents: state.activityEvents,
       }),
       onRehydrateStorage: () => (state) => {
         if (state && Array.isArray(state.expandedFolders)) {
           state.expandedFolders = new Set(state.expandedFolders);
+        }
+
+        // Fix activity events timestamps after rehydration
+        if (state && Array.isArray(state.activityEvents)) {
+          state.activityEvents = state.activityEvents
+            .map((event) => ({
+              ...event,
+              timestamp: new Date(event.timestamp),
+            }))
+            .filter((event) => !isNaN(event.timestamp.getTime())); // Remove invalid dates
         }
       },
     }

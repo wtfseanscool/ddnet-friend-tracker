@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import AppShell from './components/AppShell';
 import FriendManagementBar from './components/FriendManagementBar';
-import FriendListContainer from './components/FriendListContainer';
+
 import StatusBar from './components/StatusBar';
+import { DashboardLayout } from './components/DashboardLayout';
 import { NotificationSettingsModal } from './components/NotificationSettingsModal';
 import { FolderNotificationSettingsModal } from './components/FolderNotificationSettingsModal';
 import { useAppStore } from './store';
@@ -13,6 +14,7 @@ import backgroundService from './services/backgroundService';
 import { NotificationSettings } from './types';
 import { useServerData, useFriendStatusUpdates } from './hooks/useServerData';
 import { useBackgroundRefresh } from './hooks/useBackgroundRefresh';
+import { VersionManager } from './utils/versionManager';
 import logger from './utils/logger';
 
 function App() {
@@ -30,6 +32,15 @@ function App() {
 
   // Initialize services on app start
   useEffect(() => {
+    // Cache busting - check for version updates
+    const versionUpdated = VersionManager.checkAndUpdateVersion();
+
+    if (versionUpdated) {
+      logger.log(
+        `App: Updated to version ${VersionManager.getCurrentVersion()}, cleared old cache`
+      );
+    }
+
     // Initialize background service (only in PWA web mode, not Electron)
     if (backgroundService.isBackgroundServiceEnabled()) {
       logger.log('App: Background service enabled for PWA web mode');
@@ -350,7 +361,7 @@ function App() {
         />
 
         {/* Main Content */}
-        <FriendListContainer
+        <DashboardLayout
           onRefreshFriend={refreshFriend}
           onRefreshFolder={refreshFolder}
           onNotificationSettings={handleNotificationSettings}

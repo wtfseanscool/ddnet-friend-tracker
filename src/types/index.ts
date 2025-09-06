@@ -147,3 +147,24 @@ export interface APIError {
 
 export type FriendStatus = 'online' | 'offline' | 'unknown';
 export type Theme = 'light' | 'dark' | 'system';
+
+// Activity Event Types
+export interface ActivityEvent {
+  id: string;
+  type: 'online' | 'offline' | 'server_change';
+  friendId: string;
+  friendName: string;
+  timestamp: Date;
+  serverName?: string;
+  previousServerName?: string;
+}
+
+export const ActivityEventSchema = z.object({
+  id: z.string(),
+  type: z.enum(['online', 'offline', 'server_change']),
+  friendId: z.string(),
+  friendName: z.string(),
+  timestamp: z.date(),
+  serverName: z.string().optional(),
+  previousServerName: z.string().optional(),
+});

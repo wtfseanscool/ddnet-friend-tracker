@@ -328,7 +328,8 @@ export class BackgroundService {
     if (!this.isEnabled) return;
 
     // Process friend status updates from service worker
-    const { friends, updateFriendStatus } = useAppStore.getState();
+    const { friends, updateFriendStatus, addActivityEvent } =
+      useAppStore.getState();
 
     updates.forEach((update) => {
       if (update) {
@@ -361,6 +362,55 @@ export class BackgroundService {
           }
 
           updateFriendStatus(friend.id, friendUpdate);
+
+          // Log activity events based on notification settings
+          const notificationSettings = friend.notificationSettings;
+          const friendName = friend.nickname || friend.username;
+
+          // Log status changes
+          if (oldStatus !== update.status) {
+            if (
+              update.status === 'online' &&
+              oldStatus === 'offline' &&
+              notificationSettings.onOnline
+            ) {
+              addActivityEvent({
+                type: 'online',
+                friendId: friend.id,
+                friendName,
+                timestamp: new Date(),
+                serverName: update.server?.name,
+              });
+            } else if (
+              update.status === 'offline' &&
+              oldStatus === 'online' &&
+              notificationSettings.onOffline
+            ) {
+              addActivityEvent({
+                type: 'offline',
+                friendId: friend.id,
+                friendName,
+                timestamp: new Date(),
+              });
+            }
+          }
+
+          // Log server changes
+          if (
+            update.server?.name &&
+            oldServer &&
+            update.server.name !== oldServer &&
+            notificationSettings.onServerChange
+          ) {
+            addActivityEvent({
+              type: 'server_change',
+              friendId: friend.id,
+              friendName,
+              timestamp: new Date(),
+              serverName: update.server.name,
+              previousServerName: oldServer,
+            });
+          }
 
           // Show notifications for status changes
           if (oldStatus !== update.status) {
