@@ -334,15 +334,17 @@ export function ServerBrowser({
     onFilteredCountChange,
   ]);
 
-  // Use ping data for all servers, but only display for filtered ones
-  // This prevents re-initializing ping data every time filters change
+  // PERFORMANCE OPTIMIZATION: Only ping visible (filtered) servers
+  // This dramatically improves initial load time by avoiding unnecessary ping calculations
+  // for hundreds of servers that users can't see. Ping data is cached so switching
+  // between filters is still fast.
   const {
     getPing,
     isServerPinging,
     refreshPings,
     isLoading: isPingLoading,
   } = usePingData({
-    servers: servers, // Use all servers to maintain stable ping cache
+    servers: filteredServers, // Only ping filtered servers for performance
     enabled: true,
     refreshInterval: 60000, // Keep 1 minute for auto-refresh, but it will be smart about cache
   });
@@ -394,6 +396,26 @@ export function ServerBrowser({
       setSortColumn(column);
       setSortDirection('desc');
     }
+
+    // If user is sorting by ping, only refresh if we don't have ping data for the visible servers
+    if (column === 'ping') {
+      const serversWithoutPing = filteredServers.filter((server) => {
+        const ping = getPing(server.id);
+        return ping === undefined;
+      });
+
+      if (serversWithoutPing.length > 0) {
+        logger.log(
+          `User sorting by ping, refreshing ${serversWithoutPing.length} servers without ping data`
+        );
+        refreshPings(); // Only refresh if we're missing ping data
+      } else {
+        logger.log(
+          'User sorting by ping, all servers already have ping data - no refresh needed'
+        );
+      }
+    }
+
     // Clear highlight when user manually changes sorting
     if (highlightServer && onHighlightCleared) {
       onHighlightCleared();
@@ -854,7 +876,7 @@ function ServerTableRow({
     if (lastKnownPingRef.current !== undefined)
       return lastKnownPingRef.current.toString();
     if (isPinging) return '...';
-    return '...'; // Show loading while ping is being measured for the first time
+    return '-'; // Show dash for unmeasured servers (more clean than dots)
   })();
 
   const pingValue = ping ?? lastKnownPingRef.current ?? 9999; // Use high value for sorting when ping is unknown
@@ -912,29 +934,29 @@ function ServerTableRow({
       </div>
 
       {/* Friends Column */}
-      <div className="col-span-1 flex items-center justify-center relative">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFavorite();
-          }}
-          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-dark-surface-hover transition-colors"
-          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          {isFavorite ? (
-            <HeartIconSolid className="w-3 h-3 text-red-500" />
-          ) : (
-            <HeartIcon className="w-3 h-3 text-gray-400 hover:text-red-500" />
-          )}
-        </button>
-        {friendsInServer.length > 0 && (
-          <div
-            className="absolute -right-1 -top-1 flex items-center justify-center w-4 h-4 bg-green-600 text-white rounded-full text-xs font-bold"
-            title={`Friends online: ${friendsInServer.join(', ')}`}
+      <div className="col-span-1 flex items-center justify-center">
+        <div className="relative flex items-center justify-center">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            className="p-1 rounded hover:bg-gray-200 dark:hover:bg-dark-surface-hover transition-colors"
+            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
           >
-            {friendsInServer.length}
-          </div>
-        )}
+            {isFavorite ? (
+              <HeartIconSolid className="w-3 h-3 text-red-500" />
+            ) : (
+              <HeartIcon className="w-3 h-3 text-gray-400 hover:text-red-500" />
+            )}
+          </button>
+          {friendsInServer.length > 0 && (
+            <div
+              className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-500 rounded-full border border-white dark:border-dark-surface-primary"
+              title={`Friends online: ${friendsInServer.join(', ')}`}
+            />
+          )}
+        </div>
       </div>
 
       {/* Players Column */}

@@ -109,10 +109,12 @@ const FriendItem: React.FC<FriendItemProps> = ({
 
     // Check if menu would go off the bottom edge
     if (y + menuHeight > window.innerHeight - padding) {
-      y = clientY - menuHeight; // Position above the cursor
-      // If still off-screen, position at the bottom with padding
+      // Position the menu so its bottom is just above the cursor
+      y = clientY - menuHeight - 8; // Small gap between cursor and menu bottom
+      // If positioning above would put the menu off the top of the screen
       if (y < padding) {
-        y = window.innerHeight - menuHeight - padding;
+        // Fall back to positioning at the top of the screen
+        y = padding;
       }
     }
 

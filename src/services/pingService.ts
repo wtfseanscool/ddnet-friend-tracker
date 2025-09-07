@@ -119,6 +119,20 @@ class PingService {
   }
 
   /**
+   * Check if a server needs to be pinged (not cached or cache expired)
+   */
+  needsPing(serverId: string): boolean {
+    return this.getCachedPing(serverId) === null;
+  }
+
+  /**
+   * Get servers that need pinging from a list
+   */
+  getServersThatNeedPing(servers: ParsedServer[]): ParsedServer[] {
+    return servers.filter((server) => this.needsPing(server.id));
+  }
+
+  /**
    * Clear ping cache
    */
   clearCache(): void {

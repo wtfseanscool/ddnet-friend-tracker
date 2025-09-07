@@ -112,7 +112,17 @@ export const FriendManagementSection: React.FC<
 
   return (
     <div className="space-y-3">
-      {/* Add Friend Form */}
+      {/* Header with Friends title and count */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-ddnet-gray-900 dark:text-white">
+          Friends
+        </h2>
+        <div className="text-sm text-ddnet-gray-600 dark:text-dark-text-secondary">
+          {friends.length} friend{friends.length !== 1 ? 's' : ''}
+        </div>
+      </div>
+
+      {/* Add Friend Form with Refresh Button */}
       <form
         onSubmit={handleSubmit(onSubmit)}
         className="flex items-center space-x-2"
@@ -165,21 +175,12 @@ export const FriendManagementSection: React.FC<
             'Add'
           )}
         </button>
-      </form>
-
-      {/* Separator */}
-      <div className="border-t border-ddnet-gray-200 dark:border-dark-border-primary"></div>
-
-      {/* Friend Count and Refresh All */}
-      <div className="flex items-center justify-between">
-        <div className="text-sm text-ddnet-gray-600 dark:text-dark-text-secondary">
-          {friends.length} friend{friends.length !== 1 ? 's' : ''}
-        </div>
 
         <button
           onClick={onRefreshAll}
           disabled={isRefreshing}
-          className="flex items-center space-x-2 px-3 py-1.5 text-sm bg-dark-accent-primary text-white rounded-md hover:bg-dark-accent-hover focus:outline-none focus:ring-2 focus:ring-dark-accent-primary focus:ring-offset-2 focus:ring-offset-dark-bg-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center space-x-1 px-3 py-2 text-sm bg-dark-accent-primary text-white rounded-md hover:bg-dark-accent-hover focus:outline-none focus:ring-2 focus:ring-dark-accent-primary focus:ring-offset-2 focus:ring-offset-dark-bg-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          type="button"
         >
           <svg
             className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -194,9 +195,9 @@ export const FriendManagementSection: React.FC<
               d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
             />
           </svg>
-          <span>Refresh All</span>
+          <span>Refresh</span>
         </button>
-      </div>
+      </form>
     </div>
   );
 };

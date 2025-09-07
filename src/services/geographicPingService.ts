@@ -7,6 +7,7 @@ import logger from '../utils/logger';
  */
 class GeographicPingService {
   private cache = new Map<string, { ping: number; timestamp: number }>();
+  private regionCache = new Map<string, string | null>(); // Cache region detection results
   private readonly cacheTimeout = 300000; // 5 minutes
   private userLocation: string | null = null;
 
@@ -337,6 +338,11 @@ class GeographicPingService {
    * Get server region from server name (fallback for incorrect location data)
    */
   private getServerRegionFromName(serverName: string): string | null {
+    // Check cache first for performance
+    const cached = this.regionCache.get(serverName);
+    if (cached) {
+      return cached;
+    }
     const name = serverName.toLowerCase();
 
     // First check for high-priority explicit patterns (most specific)
@@ -403,6 +409,7 @@ class GeographicPingService {
         /*logger.log(
           `GeographicPingService: Detected region from name "${serverName}" -> high-priority pattern "${pattern}" -> region "${region}"`
         );*/
+        this.regionCache.set(serverName, region); // Cache the result
         return region;
       }
     }
@@ -547,6 +554,7 @@ class GeographicPingService {
             /*logger.log(
               `GeographicPingService: Detected region from name "${serverName}" -> explicit pattern "${pattern}" -> region "${region}" (gaming context)`
             );*/
+            this.regionCache.set(serverName, region); // Cache the result
             return region;
           }
         }
@@ -899,11 +907,13 @@ class GeographicPingService {
         logger.log(
           `GeographicPingService: Detected region from name "${serverName}" -> keyword "${keyword}" -> region "${region}"`
         );
+        this.regionCache.set(serverName, region); // Cache the result
         return region;
       }
     }
 
     // No region detected from name
+    this.regionCache.set(serverName, null); // Cache the null result too
     return null;
   }
 
@@ -1124,6 +1134,7 @@ class GeographicPingService {
    */
   clearCache(): void {
     this.cache.clear();
+    this.regionCache.clear(); // Also clear region detection cache
   }
 
   /**

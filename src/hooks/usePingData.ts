@@ -117,9 +117,28 @@ export function usePingData({
   // Initial ping measurement when servers change
   useEffect(() => {
     if (enabled && servers.length > 0) {
-      pingServers(servers);
+      // Only ping servers that don't have cached pings to avoid unnecessary work
+      const serversToPing = pingService.getServersThatNeedPing(servers);
+
+      if (serversToPing.length > 0) {
+        logger.log(
+          `UsePingData: Pinging ${serversToPing.length} uncached servers out of ${servers.length} total`
+        );
+        pingServers(serversToPing);
+      } else {
+        logger.log(
+          `UsePingData: All ${servers.length} servers already cached, loading from cache`
+        );
+        // Load cached pings into state
+        for (const server of servers) {
+          const cachedPing = pingService.getCachedPing(server.id);
+          if (cachedPing !== null) {
+            updateServerPing(server.id, cachedPing);
+          }
+        }
+      }
     }
-  }, [servers, enabled, pingServers]);
+  }, [servers, enabled, pingServers, updateServerPing]);
 
   // Conservative auto-refresh effect - only refresh if cache is actually expired
   useEffect(() => {

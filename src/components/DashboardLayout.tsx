@@ -132,17 +132,39 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
   // Close context menu when clicking outside
 
-  // Mobile/tablet layout - use existing single column
+  // Mobile/tablet layout - include friend management controls
   if (!isDesktopLayout) {
     return (
-      <FriendListContainer
-        onRefreshFriend={onRefreshFriend}
-        onRefreshFolder={onRefreshFolder}
-        onNotificationSettings={onNotificationSettings}
-        onFolderNotificationSettings={onFolderNotificationSettings}
-        handleMoveToFolder={handleMoveToFolder}
-        isRefreshing={isRefreshing}
-      />
+      <div className="flex-1 overflow-hidden flex flex-col">
+        {/* Friends List with Management Section */}
+        <div className="flex-1 bg-white dark:bg-dark-surface-primary overflow-hidden">
+          <div className="h-full flex flex-col min-h-0">
+            <div className="px-4 py-3 border-b border-ddnet-gray-200 dark:border-dark-border-primary flex-shrink-0">
+              {/* Friend Management Section */}
+              <FriendManagementSection
+                isRefreshing={isRefreshing}
+                onRefreshAll={onRefreshAll}
+              />
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <FriendListContainer
+                onRefreshFriend={onRefreshFriend}
+                onRefreshFolder={onRefreshFolder}
+                onNotificationSettings={onNotificationSettings}
+                onFolderNotificationSettings={onFolderNotificationSettings}
+                handleMoveToFolder={handleMoveToFolder}
+                isRefreshing={isRefreshing}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Create Folder Modal - Rendered at layout level */}
+        <CreateFolderModal
+          isOpen={isCreateFolderModalOpen}
+          onClose={() => setCreateFolderModalOpen(false)}
+        />
+      </div>
     );
   }
 
@@ -173,12 +195,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           <div className="h-full bg-white dark:bg-dark-surface-primary border border-ddnet-gray-200 dark:border-dark-border-primary rounded-lg overflow-hidden">
             <div className="h-full flex flex-col min-h-0">
               <div className="px-4 py-3 border-b border-ddnet-gray-200 dark:border-dark-border-primary flex-shrink-0">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-lg font-semibold text-ddnet-gray-900 dark:text-white">
-                    Friends
-                  </h2>
-                </div>
-                {/* Friend Management Section - moved from FriendManagementBar */}
+                {/* Friend Management Section */}
                 <FriendManagementSection
                   isRefreshing={isRefreshing}
                   onRefreshAll={onRefreshAll}
