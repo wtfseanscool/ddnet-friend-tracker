@@ -116,7 +116,6 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
     moveFolder,
     activeContextMenu,
     setActiveContextMenu,
-    isCreateFolderModalOpen,
     setCreateFolderModalOpen,
   } = useAppStore();
 
