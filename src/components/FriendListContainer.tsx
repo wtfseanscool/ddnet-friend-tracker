@@ -21,7 +21,6 @@ import { useAppStore } from '../store';
 import { Friend, Folder, Server, ParsedServer } from '../types';
 import FriendItem from './FriendItem';
 import FolderComponent from './FolderComponent';
-import { CreateFolderModal } from './CreateFolderModal';
 import { ServerBrowser } from './ServerBrowser';
 import { PlayerListModal } from './PlayerListModal';
 import { useServerData } from '../hooks/useServerData';
@@ -605,12 +604,6 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
             </button>
           </div>
         )}
-
-        {/* Create Folder Modal */}
-        <CreateFolderModal
-          isOpen={isCreateFolderModalOpen}
-          onClose={() => setCreateFolderModalOpen(false)}
-        />
       </DndContext>
     );
   }
@@ -749,12 +742,6 @@ const FriendListContainer: React.FC<FriendListContainerProps> = ({
           </button>
         </div>
       )}
-
-      {/* Create Folder Modal */}
-      <CreateFolderModal
-        isOpen={isCreateFolderModalOpen}
-        onClose={() => setCreateFolderModalOpen(false)}
-      />
 
       {/* Server Browser Modal */}
       {showServerBrowser && selectedServer && (

@@ -52,10 +52,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [highlightServerName, setHighlightServerName] = useState<
     string | undefined
   >();
-  const [contextMenuPosition, setContextMenuPosition] = useState({
-    x: 0,
-    y: 0,
-  });
+
   const [serverCount, setServerCount] = useState({ filtered: 0, total: 0 });
 
   const {
@@ -71,8 +68,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     refreshInterval: 60000,
   });
   const {
-    activeContextMenu,
-    setActiveContextMenu,
     isCreateFolderModalOpen,
     setCreateFolderModalOpen,
     activityEvents,
@@ -134,42 +129,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   }, [isDesktopLayout, showServerBrowser, servers]);
 
   // Handle context menu for creating folders
-  const handleEmptyAreaContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setContextMenuPosition({ x: e.clientX, y: e.clientY });
-    setActiveContextMenu('empty-area');
-  };
-
-  const handleCreateFolder = () => {
-    setActiveContextMenu(null);
-    setCreateFolderModalOpen(true);
-  };
 
   // Close context menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (!activeContextMenu) return;
-
-      const target = event.target as Element;
-      const contextMenus = document.querySelectorAll('[data-context-menu]');
-      const isInsideContextMenu = Array.from(contextMenus).some((menu) =>
-        menu.contains(target)
-      );
-
-      if (!isInsideContextMenu) {
-        setActiveContextMenu(null);
-      }
-    };
-
-    if (activeContextMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [activeContextMenu, setActiveContextMenu]);
 
   // Mobile/tablet layout - use existing single column
   if (!isDesktopLayout) {
@@ -223,10 +184,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   onRefreshAll={onRefreshAll}
                 />
               </div>
-              <div
-                className="flex-1 min-h-0 overflow-hidden"
-                onContextMenu={handleEmptyAreaContextMenu}
-              >
+              <div className="flex-1 min-h-0 overflow-hidden">
                 <FriendListContainer
                   onRefreshFriend={onRefreshFriend}
                   onRefreshFolder={onRefreshFolder}
@@ -336,33 +294,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           </div>
         )}
       </div>
-
-      {/* Context Menu - Rendered at dashboard level to avoid clipping */}
-      {activeContextMenu === 'empty-area' && (
-        <div
-          data-context-menu
-          className="fixed z-50 bg-white dark:bg-dark-surface-primary border border-ddnet-gray-200 dark:border-dark-border-primary rounded-lg shadow-lg py-1 min-w-[160px]"
-          style={{
-            left: contextMenuPosition.x,
-            top: contextMenuPosition.y,
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            onClick={handleCreateFolder}
-            className="w-full text-left px-3 py-2 text-sm text-ddnet-gray-700 dark:text-dark-text-secondary hover:bg-ddnet-gray-100 dark:hover:bg-dark-surface-hover flex items-center"
-          >
-            <svg
-              className="w-4 h-4 mr-2"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
-            </svg>
-            Create Folder
-          </button>
-        </div>
-      )}
 
       {/* Create Folder Modal - Rendered at dashboard level */}
       <CreateFolderModal
